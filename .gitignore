@@ -164,3 +164,8 @@ cython_debug/
 old/
 .vscode/
 .DS_Store
+
+## project specific
+.venv_mle-pr-final
+datasets/**.csv
+datasets/**.zip
