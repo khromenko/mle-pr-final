@@ -169,3 +169,4 @@ old/
 .venv_mle-pr-final
 datasets/**.csv
 datasets/**.zip
+datasets/**.parquet

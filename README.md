@@ -80,11 +80,11 @@
     - source .venv_mle-pr-final/bin/activate
 
 - добавляем зависимости (согласно последовательности выполняемых задач, версии библиотек берем из последнего проекта uplift-моделирования)
-    - pandas==2.3.1 
-    - dotenv
-    
-    - ipykernel
-    - seaborn==0.13.2
+    - pandas==2.3.1 - dataset processing
+    - dotenv - .env file support
+    - ipykernel - Jupiter Notebook support
+    - seaborn==0.13.2 - plot library
+    - pyarrow==25.0.0 - parquet file type support
 
 
     # - pip install -r requirments.txt
