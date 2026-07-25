@@ -47,7 +47,12 @@
 
     - BERT4Rec - ?
 # Сбор данных
-
+    - источник данных забираем отсюда - https://disk.yandex.ru/d/XPthmNk_pqEDaQ - archive.zip 291 MiB
+    - дано 4 файла
+        - category_tree.csv - 15 KiB
+        - events.csv - 90 MiB
+        - item_properties_part1.csv - 462 MiB
+        - item_properties_part2.csv - 390 MiB    
 
 ## Используемые технологии
 - Jupiter Notebook - описание проводимых экспериментов
@@ -77,7 +82,10 @@
 - добавляем зависимости (согласно последовательности выполняемых задач, версии библиотек берем из последнего проекта uplift-моделирования)
     - pandas==2.3.1 
     - dotenv
+    
     - ipykernel
+    - seaborn==0.13.2
+
 
     # - pip install -r requirments.txt
 
