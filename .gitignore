@@ -167,6 +167,7 @@ old/
 
 ## project specific
 .venv_mle-pr-final
-datasets/**.csv
-datasets/**.zip
-datasets/**.parquet
+data/**/*.csv
+data/**/*.zip
+data/**/*.parquet
+data/**/*.png

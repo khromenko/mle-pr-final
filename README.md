@@ -47,12 +47,12 @@
 
     - BERT4Rec - ?
 # Сбор данных
-    - источник данных забираем отсюда - https://disk.yandex.ru/d/XPthmNk_pqEDaQ - archive.zip 291 MiB
-    - дано 4 файла
-        - category_tree.csv - 15 KiB
-        - events.csv - 90 MiB
-        - item_properties_part1.csv - 462 MiB
-        - item_properties_part2.csv - 390 MiB    
+- источник данных забираем отсюда - https://disk.yandex.ru/d/XPthmNk_pqEDaQ - archive.zip 291 MiB
+- дано 4 файла
+    - category_tree.csv - 15 KiB
+    - events.csv - 90 MiB
+    - item_properties_part1.csv - 462 MiB
+    - item_properties_part2.csv - 390 MiB    
 
 ## Используемые технологии
 - Jupiter Notebook - описание проводимых экспериментов
@@ -60,34 +60,51 @@
 - Docker
 - DVC
 
-
 # Окружение
-    - репозиторий GitHub - https://github.com/khromenko/mle-pr-final
-    - БД - 
-    - S3 - 
+- репозиторий GitHub - https://github.com/khromenko/mle-pr-final
+- БД - 
+- S3 - 
 
 # Создание виртуальной среды (venv)
 
-клонирование репозитория
-    - git clone https://github.com/khromenko/mle-pr-final
-    - cd mle-pr-final
+- клонирование репозитория
 
-создаем локальную среду для использования нужной версии python-3.10.13 (pyenv)
-    - pyenv local 3.10.13
+    ```bash
+    git clone https://github.com/khromenko/mle-pr-final
+    cd mle-pr-final
+    ```
+
+- создаем локальную среду для использования нужной версии python-3.10.13 (pyenv)
+
+    ```bash
+    pyenv local 3.10.13
+    ```
 
 - создаем виртуальную среду для установки зависимостей проекта (venv)
-    - python -m venv .venv_mle-pr-final
-    - source .venv_mle-pr-final/bin/activate
 
-- добавляем зависимости (согласно последовательности выполняемых задач, версии библиотек берем из последнего проекта uplift-моделирования)
+    ```bash
+    python -m venv .venv_mle-pr-final
+    source .venv_mle-pr-final/bin/activate
+    pip install -r requirments.txt
+    ```
+
+- добавленные зависимости (согласно последовательности выполняемых задач, версии библиотек берем из последнего проекта uplift-моделирования)
     - pandas==2.3.1 - dataset processing
-    - dotenv - .env file support
+    - python-dotenv - .env file support
     - ipykernel - Jupiter Notebook support
     - seaborn==0.13.2 - plot library
     - pyarrow==25.0.0 - parquet file type support
 
 
-    # - pip install -r requirments.txt
+# Airflow
+    - пайплайн подготовки данных
+
+# DVC
+    - управление версиями датасетов
+
+# MLflow
+    - логирование экспериментов и артефакторв
+
 
 # Структура папок
 ..
