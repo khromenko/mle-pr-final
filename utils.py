@@ -81,6 +81,16 @@ def load_item_parts_datasets_initial():
     items_part2_df = pd.read_csv(f'{data_path}/item_properties_part2.csv')
     return items_part1_df, items_part2_df
 
+def load_events_dataset_initial():
+    '''
+    Загрузка начального датасета событий (events.csv) - см. $DATA_PATH_INITIAL
+    '''
+
+    data_path = _get_data_path_initial()
+
+    events_df = pd.read_csv(f'{data_path}/events.csv')
+    return events_df 
+
 def save_figure_eda(fig: figure.Figure, name: str):
     '''
     Save figure as a EDA result in $DATA_PATH_EDA/{name}.png file
@@ -133,3 +143,11 @@ def get_category_level_down(category_df: pd.DataFrame, category_id: int):
         level = max(levels)
     
     return level
+
+def transform_timestamp_int_to_datetime(df_with_timestamp: pd.DataFrame):
+    '''
+    Преобразование даты в поле `timestamp` из типа `int` в тип `datetime64[ms]` для возможности выполнения операция с датами
+    '''
+    items_df_tf = df_with_timestamp.copy()
+    items_df_tf['timestamp'] = items_df_tf['timestamp'].astype('datetime64[ms]').dt.normalize()
+    return items_df_tf
