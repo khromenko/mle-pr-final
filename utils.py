@@ -3,6 +3,7 @@ import dotenv
 import os
 import matplotlib.pyplot as plt
 import matplotlib.figure as figure
+import typing
 
 def _get_path(env_name: str):
     '''
@@ -151,3 +152,44 @@ def transform_timestamp_int_to_datetime(df_with_timestamp: pd.DataFrame):
     items_df_tf = df_with_timestamp.copy()
     items_df_tf['timestamp'] = items_df_tf['timestamp'].astype('datetime64[ms]').dt.normalize()
     return items_df_tf
+
+def events_convert_to_wide_form(events_df: pd.DataFrame, by: typing.Literal['user','item'] = 'user'):
+    '''
+    convert events df to a wide form with event type as a separate column and value as events count per date,
+    this is pivot table for events grouped with 'by' argument (user or item)
+    '''
+
+    by_col = 'visitorid' if by == 'user' else 'itemid'
+    val_col = 'itemid' if by == 'user' else 'visitorid'
+
+    event_wide = events_df.pivot_table(index=['month', 'timestamp', by_col], columns=['event'], values=[val_col], aggfunc='count')
+    event_wide.columns = event_wide.columns.droplevel(0)
+    event_wide = event_wide.reset_index()
+    event_wide.columns.name = None
+    event_wide = event_wide[['month', 'timestamp', by_col, 'view', 'addtocart', 'transaction']]
+
+    return event_wide
+
+def events_remove_only_1_view(events_df: pd.DataFrame):
+    '''
+    filter events (and their users) that has only 1 "view" event for all history
+    '''
+    
+    events_cleaned = events_df.copy()
+
+    # добавим суммарное количество событий для каждого пользователя
+    events_cleaned['user_events_count'] = events_cleaned.groupby('visitorid')['event'].transform('count')
+
+    # добавим признак одного лишь просмотра для каждого пользователя
+    events_cleaned['only_1_view'] = (events_cleaned['user_events_count'] == 1) & (events_cleaned['event'] == 'view')
+    events_cleaned = events_cleaned[events_cleaned['only_1_view'] == False]
+    events_cleaned = events_cleaned.drop(columns=['only_1_view'])
+
+    original_size = events_df.shape[0]
+    cleaned_size = events_cleaned.shape[0]
+    removed = original_size - cleaned_size
+    removed_perc = removed/original_size
+
+    print(f'original events size = {original_size:,d}, cleaned_size = {cleaned_size:,d}, removed = {removed:,d} ({100 * removed_perc:.2f})')
+    
+    return events_cleaned
