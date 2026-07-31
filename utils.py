@@ -3,6 +3,7 @@ import dotenv
 import os
 import matplotlib.pyplot as plt
 import matplotlib.figure as figure
+import seaborn as sns
 import typing
 
 def _get_path(env_name: str):
@@ -113,7 +114,25 @@ def load_dataset_preprocessing(name: str):
     data_path = _get_data_path_preprocessing()
     return pd.read_parquet(f'{data_path}/{name}.parquet')
 
-def get_category_level_up(category_df: pd.DataFrame, category_id: int):
+def categories_add_tree_structure_features(categories_df):
+    '''
+    Формирует преобразование исходного датасета дерева категорий.
+    Добавляет признаки
+    - sibling_count - количество соседних элементов на том же уровне
+    - child_count - количество дочерних элементов (у которых родитель данный элемент)
+    - level - уровень данной категории в дереве
+    - levels_down - сколько еще уровней вниз от данной категории 
+    '''
+    categories_df_tf = categories_df.copy()
+
+    categories_df_tf['sibling_count'] = categories_df.groupby(by='parentid', dropna=False).transform(len)
+    categories_df_tf['child_count'] = categories_df.apply(lambda row: categories_df[categories_df['parentid'] == row['categoryid']]['categoryid'].size, axis=1)
+    categories_df_tf['level'] = categories_df.apply(lambda row: category_get_level_up(categories_df, row['categoryid']), axis=1)
+    categories_df_tf['levels_down'] = categories_df.apply(lambda row: category_get_level_down(categories_df, row['categoryid']), axis=1)
+    
+    return categories_df_tf
+
+def category_get_level_up(category_df: pd.DataFrame, category_id: int):
     '''
     Рассчитывает на каком уровне от корня дерева (сверху) находится данная категория (category_id)
     '''
@@ -127,7 +146,7 @@ def get_category_level_up(category_df: pd.DataFrame, category_id: int):
 
     return level
 
-def get_category_level_down(category_df: pd.DataFrame, category_id: int):
+def category_get_level_down(category_df: pd.DataFrame, category_id: int):
     '''
     Рассчитывает сколько есть дочерних уровней ниже относительно данной category_id.
     Перебирает рекурсивно по всем дочерним узлам 
@@ -139,19 +158,53 @@ def get_category_level_down(category_df: pd.DataFrame, category_id: int):
     else:
         levels = []
         for idx, child in childs.iterrows():
-            level_child = 1 + get_category_level_down(category_df, child['categoryid'])
+            level_child = 1 + category_get_level_down(category_df, child['categoryid'])
             levels.append(level_child)
         level = max(levels)
     
     return level
 
-def transform_timestamp_int_to_datetime(df_with_timestamp: pd.DataFrame):
+def transform_timestamp_int_to_datetime(df_with_timestamp: pd.DataFrame, truncate: bool = False):
     '''
     Преобразование даты в поле `timestamp` из типа `int` в тип `datetime64[ms]` для возможности выполнения операция с датами
     '''
     items_df_tf = df_with_timestamp.copy()
-    items_df_tf['timestamp'] = items_df_tf['timestamp'].astype('datetime64[ms]').dt.normalize()
+    items_df_tf['timestamp'] = items_df_tf['timestamp'].astype('datetime64[ms]')
+
+    if truncate:
+        items_df_tf['timestamp'] = items_df_tf['timestamp'].dt.normalize()
+
     return items_df_tf
+
+def property_values_drop_duplicates(items_df: pd.DataFrame):
+    '''
+    Удаление дублирующихся записей с одинаковыми значениями свойств объекта (в разных датах), 
+    т.к. это событие не несет полезной информации - достаточно первичной записи нового значения в начальную дату
+    '''
+
+    items_df_cleaned = items_df.drop_duplicates(subset=['itemid', 'property', 'value'])
+    return items_df_cleaned
+
+def events_add_month_date_count_features(events_df: pd.DataFrame):
+    '''
+    - Добавляем дату и месяц в качестве признаков (извлекаем из timestamp),
+    - добавляем расчетный признак - (общее) количество событий по пользователю
+    '''
+    df_tf = events_df.copy()
+    df_tf['month'] = df_tf['timestamp'].dt.month
+    df_tf['date'] = df_tf['timestamp'].dt.date
+
+    # добавим суммарное количество событий для каждого пользователя
+    df_tf['user_events_count'] = df_tf.groupby('visitorid')['event'].transform('count')
+
+    return df_tf
+
+def events_remove_duplicates(events_df: pd.DataFrame):
+    '''
+    Очистка дублей (полные копии в данных) - явная ошибка записи
+    '''
+    events_cleaned = events_df.drop_duplicates(ignore_index=True)
+    return events_cleaned
 
 def events_convert_to_wide_form(events_df: pd.DataFrame, by: typing.Literal['user','item'] = 'user'):
     '''
@@ -162,13 +215,30 @@ def events_convert_to_wide_form(events_df: pd.DataFrame, by: typing.Literal['use
     by_col = 'visitorid' if by == 'user' else 'itemid'
     val_col = 'itemid' if by == 'user' else 'visitorid'
 
-    event_wide = events_df.pivot_table(index=['month', 'timestamp', by_col], columns=['event'], values=[val_col], aggfunc='count')
+    event_wide = events_df.pivot_table(index=['month', 'date', by_col], columns=['event'], values=[val_col], aggfunc='count')
     event_wide.columns = event_wide.columns.droplevel(0)
     event_wide = event_wide.reset_index()
     event_wide.columns.name = None
-    event_wide = event_wide[['month', 'timestamp', by_col, 'view', 'addtocart', 'transaction']]
+    event_wide = event_wide[['month', 'date', by_col, 'view', 'addtocart', 'transaction']]
 
     return event_wide
+
+def plot_events(events_df: pd.DataFrame, axs, x: str = 'timestamp', sundays: bool = False, kde=True, color: str = None):
+    '''
+    plot events histogram by date
+    '''
+
+    ax = sns.histplot(events_df, x=x, kde=kde, hue='event', color=color, palette='bright', multiple='layer', discrete=True, ax=axs)
+    ax.grid(True)
+
+    # добавим воскресения на график
+    if sundays:
+        # выделяем даты, которые являются дням недели = воскресение
+        dates = events_df[x].dt.normalize().unique()
+        sundays = [d for d in dates if d.dayofweek == 6]
+    
+        for sunday in sundays:
+            ax.axvline(x=sunday, color='red', linestyle='--', linewidth=1, alpha=0.7)    
 
 def events_remove_only_1_view(events_df: pd.DataFrame):
     '''
@@ -184,6 +254,9 @@ def events_remove_only_1_view(events_df: pd.DataFrame):
     events_cleaned['only_1_view'] = (events_cleaned['user_events_count'] == 1) & (events_cleaned['event'] == 'view')
     events_cleaned = events_cleaned[events_cleaned['only_1_view'] == False]
     events_cleaned = events_cleaned.drop(columns=['only_1_view'])
+
+    # пересчитаем на очищенных данных
+    events_cleaned['user_events_count'] = events_cleaned.groupby('visitorid')['event'].transform('count')
 
     original_size = events_df.shape[0]
     cleaned_size = events_cleaned.shape[0]
