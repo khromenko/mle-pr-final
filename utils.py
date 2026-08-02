@@ -234,13 +234,13 @@ def transform_timestamp_int_to_datetime(df_with_timestamp: pd.DataFrame, truncat
 
     return items_df_tf
 
-def property_values_drop_duplicates(items_df: pd.DataFrame) -> pd.DataFrame:
+def property_values_drop_duplicates(items_props_df: pd.DataFrame) -> pd.DataFrame:
     '''
     Удаление дублирующихся записей с одинаковыми значениями свойств объекта (в разных датах), 
     т.к. это событие не несет полезной информации - достаточно первичной записи нового значения в начальную дату
     '''
 
-    items_df_cleaned = items_df.drop_duplicates(subset=['itemid', 'property', 'value'])
+    items_df_cleaned = items_props_df.drop_duplicates(subset=['itemid', 'property', 'value'])
     return items_df_cleaned
 
 def events_add_month_date_count_features(events_df: pd.DataFrame) -> pd.DataFrame:
