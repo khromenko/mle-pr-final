@@ -62,7 +62,7 @@ def load_datasets_initial():
 
     return categories_df, items_part1_df, items_part2_df, events_df
 
-def load_categories_dataset_initial():
+def load_categories_dataset_initial() -> pd.DataFrame:
     '''
     Загрузка начального датасета категорий (category_tree.csv) - см. $DATA_PATH_INITIAL
     '''
@@ -83,7 +83,7 @@ def load_item_parts_datasets_initial():
     items_part2_df = pd.read_csv(f'{data_path}/item_properties_part2.csv')
     return items_part1_df, items_part2_df
 
-def load_events_dataset_initial():
+def load_events_dataset_initial() -> pd.DataFrame:
     '''
     Загрузка начального датасета событий (events.csv) - см. $DATA_PATH_INITIAL
     '''
@@ -107,14 +107,25 @@ def save_dataset_preprocessing(df: pd.DataFrame, name: str):
     data_path = _get_data_path_preprocessing()
     df.to_parquet(f'{data_path}/{name}.parquet')
 
-def load_dataset_preprocessing(name: str):
+def load_dataset_preprocessing(name: str) -> pd.DataFrame:
     '''
     Load dataset as a preporcessing result from $DATA_PATH_PREPROCESSING/{name}.parquet file
     '''
     data_path = _get_data_path_preprocessing()
     return pd.read_parquet(f'{data_path}/{name}.parquet')
 
-def categories_add_tree_structure_features(categories_df):
+def categories_convert_to_str_values(categories_df) -> pd.DataFrame:
+    '''
+    - convert int/float values to str values to treat this as a categorical data
+    - empty parents will be converted to None
+    '''
+    categories_df_tf = categories_df.copy()
+    categories_df_tf['parentid'] = categories_df_tf['parentid'].fillna(-1).astype(int)
+    categories_df_tf = categories_df_tf.astype(str)
+    categories_df_tf.loc[categories_df_tf['parentid'] == '-1', 'parentid'] = None
+    return categories_df_tf
+
+def categories_add_tree_structure_features(categories_df) -> pd.DataFrame:
     '''
     Формирует преобразование исходного датасета дерева категорий.
     Добавляет признаки
@@ -127,24 +138,29 @@ def categories_add_tree_structure_features(categories_df):
 
     categories_df_tf['sibling_count'] = categories_df.groupby(by='parentid', dropna=False).transform(len)
     categories_df_tf['child_count'] = categories_df.apply(lambda row: categories_df[categories_df['parentid'] == row['categoryid']]['categoryid'].size, axis=1)
-    categories_df_tf['level'] = categories_df.apply(lambda row: category_get_level_up(categories_df, row['categoryid']), axis=1)
+    categories_df_tf['level'] = categories_df.apply(lambda row: 1+len(category_get_parents(categories_df, row['categoryid'])), axis=1)
     categories_df_tf['levels_down'] = categories_df.apply(lambda row: category_get_level_down(categories_df, row['categoryid']), axis=1)
     
     return categories_df_tf
 
-def category_get_level_up(category_df: pd.DataFrame, category_id: int):
+def category_get_parents(category_df: pd.DataFrame, category_id: int) -> list:
     '''
-    Рассчитывает на каком уровне от корня дерева (сверху) находится данная категория (category_id)
+    Возвращает всех родителей до верхнего уровня (до корня) дерева, относительно данной category_id,
+    также возвращает всех родителей
+
     '''
 
     level = 1
+    parentids = []
+
     parentid = category_df[category_df['categoryid'] == category_id]['parentid'].iat[0]
 
-    while pd.notna(parentid):
+    while not pd.isna(parentid):
+        parentids.append(parentid)
         level += 1
         parentid = category_df[category_df['categoryid'] == parentid]['parentid'].iat[0]
 
-    return level
+    return parentids
 
 def category_get_level_down(category_df: pd.DataFrame, category_id: int):
     '''
@@ -164,7 +180,49 @@ def category_get_level_down(category_df: pd.DataFrame, category_id: int):
     
     return level
 
-def transform_timestamp_int_to_datetime(df_with_timestamp: pd.DataFrame, truncate: bool = False):
+def category_transform_to_levels_wide(categories_df: pd.DataFrame) -> pd.DataFrame:
+    '''
+    - convert category df to wide form
+    - extract parent category for each level and fill it in the dedicated column 
+    - result columns would be named as - cat_level{X}
+    '''
+    cats_tf = categories_df.copy()
+    # 1 - add empty columns
+    for i in range(1, 7):
+        cats_tf.insert(cats_tf.shape[1], f'cat_level{i}', [None]*cats_tf.shape[0] )
+
+    # 2 - fill values with parents
+    def fill_parents(row):
+        parents = category_get_parents(categories_df, row['categoryid'])
+        level = row['level']
+
+        # this level
+        row[f'cat_level{level}'] = row['categoryid']
+
+        # other upper levels
+        for i,p in enumerate(parents):
+            if p is not pd.NA:
+                row[f'cat_level{level-i-1}'] = p
+        return row
+
+    cats_tf = cats_tf.apply(lambda row: fill_parents(row), axis=1)
+
+    return cats_tf
+
+def category_transform_to_levels_wide_ohe(categories_df: pd.DataFrame) -> pd.DataFrame:
+    '''
+    Transform categories wide-form levels to their one-hot encoded columns for each level (sparse result)
+    - result columns would be named as - cat_level{X}_{parent_id}
+    '''
+
+    cats_ohe = pd.DataFrame()
+    for i in range(1,7):
+        one_hot_level_columns = categories_df[f'cat_level{i}'].str.get_dummies().add_prefix(f'cat_level{i}_')
+        cats_ohe = pd.concat([cats_ohe, one_hot_level_columns], axis=1)
+    
+    return pd.concat([categories_df, cats_ohe], axis=1)
+
+def transform_timestamp_int_to_datetime(df_with_timestamp: pd.DataFrame, truncate: bool = False) -> pd.DataFrame:
     '''
     Преобразование даты в поле `timestamp` из типа `int` в тип `datetime64[ms]` для возможности выполнения операция с датами
     '''
@@ -176,7 +234,7 @@ def transform_timestamp_int_to_datetime(df_with_timestamp: pd.DataFrame, truncat
 
     return items_df_tf
 
-def property_values_drop_duplicates(items_df: pd.DataFrame):
+def property_values_drop_duplicates(items_df: pd.DataFrame) -> pd.DataFrame:
     '''
     Удаление дублирующихся записей с одинаковыми значениями свойств объекта (в разных датах), 
     т.к. это событие не несет полезной информации - достаточно первичной записи нового значения в начальную дату
@@ -185,7 +243,7 @@ def property_values_drop_duplicates(items_df: pd.DataFrame):
     items_df_cleaned = items_df.drop_duplicates(subset=['itemid', 'property', 'value'])
     return items_df_cleaned
 
-def events_add_month_date_count_features(events_df: pd.DataFrame):
+def events_add_month_date_count_features(events_df: pd.DataFrame) -> pd.DataFrame:
     '''
     - Добавляем дату и месяц в качестве признаков (извлекаем из timestamp),
     - добавляем расчетный признак - (общее) количество событий по пользователю
@@ -199,14 +257,14 @@ def events_add_month_date_count_features(events_df: pd.DataFrame):
 
     return df_tf
 
-def events_remove_duplicates(events_df: pd.DataFrame):
+def events_remove_duplicates(events_df: pd.DataFrame) -> pd.DataFrame:
     '''
     Очистка дублей (полные копии в данных) - явная ошибка записи
     '''
     events_cleaned = events_df.drop_duplicates(ignore_index=True)
     return events_cleaned
 
-def events_convert_to_wide_form(events_df: pd.DataFrame, by: typing.Literal['user','item'] = 'user'):
+def events_convert_to_wide_form(events_df: pd.DataFrame, by: typing.Literal['user','item'] = 'user') -> pd.DataFrame:
     '''
     convert events df to a wide form with event type as a separate column and value as events count per date,
     this is pivot table for events grouped with 'by' argument (user or item)
@@ -240,7 +298,7 @@ def plot_events(events_df: pd.DataFrame, axs, x: str = 'timestamp', sundays: boo
         for sunday in sundays:
             ax.axvline(x=sunday, color='red', linestyle='--', linewidth=1, alpha=0.7)    
 
-def events_remove_only_1_view(events_df: pd.DataFrame):
+def events_remove_only_1_view(events_df: pd.DataFrame) -> pd.DataFrame:
     '''
     filter events (and their users) that has only 1 "view" event for all history
     '''
