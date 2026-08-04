@@ -243,17 +243,13 @@ def property_values_drop_duplicates(items_props_df: pd.DataFrame) -> pd.DataFram
     items_df_cleaned = items_props_df.drop_duplicates(subset=['itemid', 'property', 'value'])
     return items_df_cleaned
 
-def events_add_month_date_count_features(events_df: pd.DataFrame) -> pd.DataFrame:
+def events_add_month_date_features(events_df: pd.DataFrame) -> pd.DataFrame:
     '''
-    - Добавляем дату и месяц в качестве признаков (извлекаем из timestamp),
-    - добавляем расчетный признак - (общее) количество событий по пользователю
+    - Добавляем дату и месяц в качестве признаков (извлекаем из timestamp)
     '''
     df_tf = events_df.copy()
     df_tf['month'] = df_tf['timestamp'].dt.month
     df_tf['date'] = df_tf['timestamp'].dt.date
-
-    # добавим суммарное количество событий для каждого пользователя
-    df_tf['user_events_count'] = df_tf.groupby('visitorid')['event'].transform('count')
 
     return df_tf
 
@@ -270,8 +266,8 @@ def events_convert_to_wide_form(events_df: pd.DataFrame, by: typing.Literal['use
     this is pivot table for events grouped with 'by' argument (user or item)
     '''
 
-    by_col = 'visitorid' if by == 'user' else 'itemid'
-    val_col = 'itemid' if by == 'user' else 'visitorid'
+    by_col = 'userid' if by == 'user' else 'itemid'
+    val_col = 'itemid' if by == 'user' else 'userid'
 
     event_wide = events_df.pivot_table(index=['month', 'date', by_col], columns=['event'], values=[val_col], aggfunc='count')
     event_wide.columns = event_wide.columns.droplevel(0)
@@ -306,7 +302,7 @@ def events_remove_only_1_view(events_df: pd.DataFrame) -> pd.DataFrame:
     events_cleaned = events_df.copy()
 
     # добавим суммарное количество событий для каждого пользователя
-    events_cleaned['user_events_count'] = events_cleaned.groupby('visitorid')['event'].transform('count')
+    events_cleaned['user_events_count'] = events_cleaned.groupby('userid')['event'].transform('count')
 
     # добавим признак одного лишь просмотра для каждого пользователя
     events_cleaned['only_1_view'] = (events_cleaned['user_events_count'] == 1) & (events_cleaned['event'] == 'view')
@@ -314,7 +310,7 @@ def events_remove_only_1_view(events_df: pd.DataFrame) -> pd.DataFrame:
     events_cleaned = events_cleaned.drop(columns=['only_1_view'])
 
     # пересчитаем на очищенных данных
-    events_cleaned['user_events_count'] = events_cleaned.groupby('visitorid')['event'].transform('count')
+    events_cleaned['user_events_count'] = events_cleaned.groupby('userid')['event'].transform('count')
 
     original_size = events_df.shape[0]
     cleaned_size = events_cleaned.shape[0]
@@ -330,9 +326,11 @@ def events_make_final_features(events_df: pd.DataFrame) -> pd.DataFrame:
     Подготовка финального представления датасета по событиям (events_df) по итогам предобработки и анализа
     - переименование 'visitorid' в 'userid'
     - переупорядочивание колонок к виду
-        - 'month', 'date', 'timestamp', 'userid', 'itemid', 'event', 'transactionid', 'user_events_count'
+        - 'month', 'date', 'timestamp', 'userid', 'itemid', 'event', 'transactionid'
     '''
-    event_tf = events_df.copy()
-    event_tf.rename(columns={'visitorid': 'userid'}, inplace=True)
-    event_tf = event_tf[['month', 'date', 'timestamp', 'userid', 'itemid', 'event', 'transactionid', 'user_events_count']]
-    return event_tf
+    events_tf = events_df.copy()
+    if events_df.columns.str.contains('visitorid').sum() > 0:
+        events_tf.rename(columns={'visitorid': 'userid'}, inplace=True)
+        
+    events_tf = events_tf[['month', 'date', 'timestamp', 'userid', 'itemid', 'event', 'transactionid']]
+    return events_tf
