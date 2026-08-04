@@ -199,7 +199,7 @@
     - ipykernel - Jupiter Notebook support
     - seaborn==0.13.2 - plot library
     - pyarrow==25.0.0 - parquet file type support
-
+    - scikit-learn==1.6.1 - препроцессинг данных и проч.
 
 # Airflow
     - пайплайн подготовки данных

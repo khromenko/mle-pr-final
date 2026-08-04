@@ -277,6 +277,19 @@ def events_convert_to_wide_form(events_df: pd.DataFrame, by: typing.Literal['use
 
     return event_wide
 
+def events_convert_to_user_item_event_counts(events_df: pd.DataFrame) -> pd.DataFrame:
+    '''
+    convert events df to a wide form with event type as a separate column and value as events count per user and item,
+    '''
+
+    events_count = events_df.pivot_table(index=['userid', 'itemid'], columns='event', aggfunc='count')['timestamp']
+    events_count = events_count.reset_index()
+    events_count.columns.name = None
+    events_count
+
+    return events_count
+
+
 def plot_events(events_df: pd.DataFrame, axs, x: str = 'timestamp', sundays: bool = False, kde=True, color: str = None):
     '''
     plot events histogram by date

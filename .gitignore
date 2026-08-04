@@ -171,3 +171,4 @@ data/**/*.csv
 data/**/*.zip
 data/**/*.parquet
 data/**/*.png
+data/**/*.json
