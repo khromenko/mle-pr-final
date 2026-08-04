@@ -324,3 +324,15 @@ def events_remove_only_1_view(events_df: pd.DataFrame) -> pd.DataFrame:
     print(f'original events size = {original_size:,d}, cleaned_size = {cleaned_size:,d}, removed = {removed:,d} ({100 * removed_perc:.2f})')
     
     return events_cleaned
+
+def events_make_final_features(events_df: pd.DataFrame) -> pd.DataFrame:
+    '''
+    Подготовка финального представления датасета по событиям (events_df) по итогам предобработки и анализа
+    - переименование 'visitorid' в 'userid'
+    - переупорядочивание колонок к виду
+        - 'month', 'date', 'timestamp', 'userid', 'itemid', 'event', 'transactionid', 'user_events_count'
+    '''
+    event_tf = events_df.copy()
+    event_tf.rename(columns={'visitorid': 'userid'}, inplace=True)
+    event_tf = event_tf[['month', 'date', 'timestamp', 'userid', 'itemid', 'event', 'transactionid', 'user_events_count']]
+    return event_tf
