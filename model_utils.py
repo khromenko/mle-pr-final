@@ -1,5 +1,10 @@
 import pandas as pd
 import json
+from scipy import sparse
+from implicit.als import AlternatingLeastSquares
+import numpy as np
+
+# local imports
 import utils
 
 def _get_data_path_model():
@@ -108,3 +113,62 @@ def load_item_encoders():
     '''    
     return _load_id_encoders('item_encoder')
 
+def save_user2items_csr_matrix(user_items_csr: sparse.csr_matrix):
+    '''
+    Dump user2items csr matrix to a file `{MODEL_PATH}/user2items_csr.npz`
+    '''
+    path = _get_data_path_model()
+    sparse.save_npz(f'{path}/user2items_csr.npz', user_items_csr)
+
+def load_user2items_csr_matrix() -> sparse.csr_matrix:
+    '''
+    Load user2items csr matrix from a file `{MODEL_PATH}/user2items_csr.npz`
+    '''
+    path = _get_data_path_model()
+    user_items_csr = sparse.load_npz(f'{path}/user2items_csr.npz')
+    
+    return user_items_csr
+
+def save_model_als(model_als: AlternatingLeastSquares):
+    '''
+    Dump trained ALS model (fitted with user and items latent factors) in a file `{MODEL_PATH}/model_als.npz`
+    '''
+    path = _get_data_path_model()
+    model_als.save(f'{path}/model_als.npz')
+
+def load_model_als() -> AlternatingLeastSquares:
+    '''
+    Load trained ALS model (fitted with user and items latent factors) from a file `{MODEL_PATH}/model_als.npz`
+    '''
+    path = _get_data_path_model()
+    model_als = AlternatingLeastSquares().load(f'{path}/model_als.npz')    
+    return model_als
+
+def save_recommendations_als_raw(als_recommendations_raw: tuple[list,list]):
+    '''
+    Dump ALS recommendations for all users to a file `{MODEL_PATH}/als_recommendations_raw.npz`
+    '''
+    path = _get_data_path_model()
+
+    item_ids_enc = als_recommendations_raw[0]
+    scores_als = als_recommendations_raw[1]
+
+    np.savez_compressed(f'{path}/als_recommendations_raw.npz', item_ids=item_ids_enc, scores=scores_als)
+
+def load_recommendations_als_raw() -> tuple[list,list]:
+    '''
+    Load ALS recommendations for all users from a file `{MODEL_PATH}/als_recommendations_raw.npz`
+
+    return 
+        (item_ids_enc, scores_als)
+    '''
+    path = _get_data_path_model()
+
+    als_recommendations_raw = np.load(f'{path}/als_recommendations_raw.npz')    
+
+    item_ids_enc = als_recommendations_raw['item_ids']
+    scores_als = als_recommendations_raw['scores']
+
+    return item_ids_enc, scores_als
+
+    
