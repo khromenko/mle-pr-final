@@ -3,6 +3,7 @@ import json
 from scipy import sparse
 from implicit.als import AlternatingLeastSquares
 import numpy as np
+import typing
 
 # local imports
 import utils
@@ -144,31 +145,50 @@ def load_model_als() -> AlternatingLeastSquares:
     model_als = AlternatingLeastSquares().load(f'{path}/model_als.npz')    
     return model_als
 
-def save_recommendations_als_raw(als_recommendations_raw: tuple[list,list]):
+def save_recommendations_als_raw(als_recommendations_raw: tuple[list,list], type: typing.Literal['users','items'] = 'users'):
     '''
-    Dump ALS recommendations for all users to a file `{MODEL_PATH}/als_recommendations_raw.npz`
+    Dump ALS recommendations for all users-2-items (type == `users`) or all similar items-2-items (type == `items`) to a file `{MODEL_PATH}/als_recommendations_raw_{type}.npz`
     '''
     path = _get_data_path_model()
 
     item_ids_enc = als_recommendations_raw[0]
     scores_als = als_recommendations_raw[1]
 
-    np.savez_compressed(f'{path}/als_recommendations_raw.npz', item_ids=item_ids_enc, scores=scores_als)
+    np.savez_compressed(f'{path}/als_recommendations_raw_{type}.npz', item_ids=item_ids_enc, scores=scores_als)
 
-def load_recommendations_als_raw() -> tuple[list,list]:
+def load_recommendations_als_raw(type: typing.Literal['users','items'] = 'users') -> tuple[list,list]:
     '''
-    Load ALS recommendations for all users from a file `{MODEL_PATH}/als_recommendations_raw.npz`
+    Load ALS recommendations for all users-2-items (type == `users`) or all similar items-2-items (type == `items`) from a file `{MODEL_PATH}/als_recommendations_raw_{type}.npz`
 
     return 
         (item_ids_enc, scores_als)
     '''
     path = _get_data_path_model()
 
-    als_recommendations_raw = np.load(f'{path}/als_recommendations_raw.npz')    
+    als_recommendations_raw = np.load(f'{path}/als_recommendations_raw_{type}.npz')    
 
     item_ids_enc = als_recommendations_raw['item_ids']
     scores_als = als_recommendations_raw['scores']
 
     return item_ids_enc, scores_als
 
+def save_recommendations_als(als_recommendations_df: pd.DataFrame, type: typing.Literal['users','items'] = 'users'):
+    '''
+    Save dataset as a ALS model result in `$MODEL_PATH/recommendations_als_{type}.parquet` file.
+
+    Use `type` to switch from user-2-items (`users`) or item-2-item (`items`)
+    '''
+    data_path = _get_data_path_model()
+    als_recommendations_df.to_parquet(f'{data_path}/recommendations_als_{type}.parquet')    
+
+def load_recommendations_als(type: typing.Literal['users','items'] = 'users') -> pd.DataFrame:
+    '''
+    Load dataset as a ALS model result in `$MODEL_PATH/recommendations_als_{type}.parquet` file.
     
+    Use `type` to switch from user-2-items (`users`) or item-2-item (`items`)
+    '''
+    data_path = _get_data_path_model()
+    als_recommendations_df = pd.read_parquet(f'{data_path}/recommendations_als_{type}.parquet')
+    return als_recommendations_df
+
+
