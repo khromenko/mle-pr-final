@@ -1,10 +1,10 @@
 import pandas as pd
 import json
-from scipy import sparse
-from implicit.als import AlternatingLeastSquares
 import numpy as np
 import typing
-
+from scipy import sparse
+from implicit.als import AlternatingLeastSquares
+from sklearn.metrics import ndcg_score
 # local imports
 import utils
 
@@ -13,6 +13,21 @@ def _get_data_path_model():
     Корневая директория для всех датасетов и артефактов моделей - см. $DATA_PATH_MODEL
     '''
     return utils._get_path('DATA_PATH_MODEL')
+
+def save_dataset_model(df: pd.DataFrame, name: str):
+    '''
+    Save dataset as a modeling result in $DATA_PATH_MODEL/{name}.parquet file
+    '''
+    data_path = _get_data_path_model()
+    df.to_parquet(f'{data_path}/{name}.parquet')
+
+def load_dataset_model(name: str) -> pd.DataFrame:
+    '''
+    Load dataset as a modeling result from $DATA_PATH_MODEL/{name}.parquet file
+    '''
+    data_path = _get_data_path_model()
+    return pd.read_parquet(f'{data_path}/{name}.parquet')
+
 
 def _dump_json(data, path, name):
     '''
@@ -191,4 +206,167 @@ def load_recommendations_als(type: typing.Literal['users','items'] = 'users') ->
     als_recommendations_df = pd.read_parquet(f'{data_path}/recommendations_als_{type}.parquet')
     return als_recommendations_df
 
+def calc_user_item_ratings(user_item_events: pd.DataFrame) -> pd.Series:
+    '''
+    Расчет рейтинга по объекту для пользователя по количеству совершенных событий по всему датасету user_item_events
+    
+    return
+        rating = (1 x view) + (3 x addtocart) + (5 x transaction)
+    '''
+    ratings = 1*user_item_events['view'] + 3*user_item_events['addtocart'] + 5*user_item_events['transaction']
+    return ratings
 
+def get_common_user_items_dataset(df1: pd.DataFrame, df2: pd.DataFrame) -> pd.DataFrame:
+    '''
+    Filter `df1` (ex. `test_dataset`) so that it contains only common users (`userid`) and items (`itemid`) that are exists in `df2` (ex: `train_dataset`)
+    '''
+    commons_df = df1[
+        df1['userid'].isin(df2['userid']) &
+        df1['itemid'].isin(df2['itemid'])
+    ]
+    return commons_df
+
+
+def calc_metrics_confusion_matrix(events_rank_test: pd.DataFrame, recommendations: pd.DataFrame, top_k = 10) -> pd.DataFrame:
+    '''
+    Calculate confusion matrix for items seen in events_rank_test and exists in recomendations, 
+    takes first max rating top_k items from recommendations
+
+    Args
+        - events_rank_test - real events for `userid` and `itemid` (and their implicit `score` means "1")
+        - recommendations - recommendations for `userid` and top_k (max 100) `itemid` with `score` as a probability to be seen in a real events
+    
+    Result 
+        - gt - ground truth (item is in events)
+        - pr - predicted item (item is in recommendations)
+        - metrics
+            - tp - true positive (item is in both events and recommendations)
+            - fp - false positive (item is in recommendations but no in events)
+            - fn - false negatinve (item is in events but no in recommendations)
+    '''
+
+    # gt - "позитивные" объекты - явное наличие объекта в истории взаимодействия
+    events_calc = events_rank_test.copy()
+    events_calc['gt'] = True
+
+    # top_k
+    recs = recommendations.groupby('userid').head(top_k)
+
+    cm = events_calc[['userid', 'itemid', 'gt']].merge(
+        recs[['userid', 'itemid', 'score']],
+        on=['userid', 'itemid'],
+        how='outer'
+    )
+
+    # заполним пустоты, что равнозначно отрицательному значению - т.к. не попал в merge
+    cm['gt'] = cm['gt'].fillna(0).astype(bool)
+    # pr - наличие рекомендаций по данному объекту
+    cm['pr'] = cm['score'].notna()
+        
+    # tp - верное попадение
+    cm['tp'] = cm['gt'] & cm['pr']
+    # fp - неверное попадение
+    cm['fp'] = ~cm['gt'] & cm['pr']
+    # fn - неверное исключение
+    cm['fn'] = cm['gt'] & ~cm['pr']
+
+    return cm
+
+def calc_metrics_precision_recall(confusion_matrix: pd.DataFrame) -> tuple[float, float]:
+    '''
+    Calculate precision and recall for given confusion matrix.
+    Calc first for each user and return mean value for all matrix
+    
+    - precision = tp/(tp + fp)
+    - recall = tp/(tp + fn)
+    '''
+
+    cm_grouper = confusion_matrix.groupby('userid')
+
+    tp_count = cm_grouper['tp'].sum()
+    fp_count = cm_grouper['fp'].sum()
+    fn_count = cm_grouper['fn'].sum()
+
+    # precision = tp/(tp + fp)
+    precision_all = tp_count / (tp_count + fp_count)
+    precision_mean = precision_all.mean()
+
+    # recall = tp/(tp + fn)
+    recall_all = tp_count / (tp_count + fn_count)
+    recall_mean = recall_all.mean()
+
+    return precision_mean, recall_mean
+
+def calc_metrics_coverage(recommendations: pd.DataFrame, items_all: pd.DataFrame) -> float:
+    '''
+    Calcucalate coverage metric 
+    - coverage = count(recommendations -> items) / count (items_all)
+    '''
+    coverage = recommendations['itemid'].nunique() / items_all['itemid'].nunique()
+    return coverage
+
+def calc_metrics_novelty(events_train: pd.DataFrame, recommendations: pd.DataFrame) -> float:
+    '''
+    Calcucalate novelty metric 
+    - novelty = ratio of the items in recommendations that was not seen before by the user
+    '''
+    
+    # формируем отметку просмотренных объектов
+    events_seen = events_train[['userid', 'itemid']].drop_duplicates()
+    events_seen['seen'] = 1
+
+    # объединяем с рекомендациями (left), что выделить "непросмотренные" объекты
+    recs_nov = recommendations.merge(
+        events_seen,
+        on=['userid', 'itemid'],
+        how='left')
+    recs_nov['seen'] = recs_nov['seen'].fillna(0).astype('bool')
+
+    # вычисляем метрику как обратную (1 минус X) долю к просмотренным
+    novelty_user = 1-recs_nov.groupby('userid')['seen'].mean()
+
+    # усредняем по всему датасету
+    novelty = novelty_user.mean()
+
+    return novelty
+
+def calc_metric_ndcg_per_user(ratings: pd.Series, scores: pd.Series, top_k):
+    '''
+    Calculate NDCG@k for a one user
+    
+    Args
+        - ratings - real events rating
+        - scores - model prediction results (probabilities)
+        - k - top k scores taken for evaluation (scores should be ordered descending)
+    '''
+    
+    # если кол-во объектов меньше 2, то NDCG - не определена
+    if len(ratings) < 2:
+        return np.nan
+
+    ndcg = ndcg_score([ratings], [scores], k=top_k)
+    return ndcg
+
+def calc_metrics_ndcg(confusion_matrix: pd.DataFrame, top_k = 10) -> float:
+    '''
+    Calculate NDCG@k metric for full user events dataset prepared in the `confuction_matrix` (as a result of calc_metrics_confusion_matrix()).
+    Aggreation is done over `userid` column, taking first top_k elements. 
+    Result is a mean() over all users.
+    
+    Args
+        - `confusion_matrix`- must contain 
+            - `y_true` in the `gt` column
+            - `score` from prediction model (probability)            
+            - userid for aggregating
+    '''
+    cm = confusion_matrix.copy()
+
+    # отберем только тех у кого было хоть одно взаимодействие
+    cm['has_events'] = cm.groupby('userid')['gt'].transform('sum') > 0
+    cm = cm[cm['has_events'] == True]
+
+    # уберем na
+    cm['score'] = cm['score'].fillna(0)
+
+    ndcg_at_k_scores = cm.groupby("userid")[['gt', 'score']].apply(lambda item: calc_metric_ndcg_per_user(item["gt"], item["score"], top_k))
+    return ndcg_at_k_scores.mean()
