@@ -370,3 +370,84 @@ def calc_metrics_ndcg(confusion_matrix: pd.DataFrame, top_k = 10) -> float:
 
     ndcg_at_k_scores = cm.groupby("userid")[['gt', 'score']].apply(lambda item: calc_metric_ndcg_per_user(item["gt"], item["score"], top_k))
     return ndcg_at_k_scores.mean()
+
+def gather_metrics_for_recomendations(events_test: pd.DataFrame, events_train: pd.DataFrame, recommendations_src: pd.DataFrame, items_df: pd.DataFrame, top_k = 10) -> dict:
+    '''
+    Запуск процедуры расчета всех метрик сразу
+
+    Args
+        - events_train - обучающий датасет, для фильтрации новых объектов и пользователей из тестового датасета
+        - events_test - тестовый датасет как источник ground truth взаимодействий `userid` - `itemid`  (aka y_true)
+        - recommendations_src - источник рекомендаций от какой-либо модели, содержит наборы `userid`, `itemid`, `score` (aka y_test)
+        - items_df - датасет со всеми объектами для расчета покрытия
+        - top_k - задает метрику на первых топ-k элементах (отсортированных по score в порядке убывания)
+    
+    Return
+        - словарь
+            - 'top_k': top_k,
+            - 'precision': precision,
+            - 'recall': recall,
+            - 'NDCG': ndcg,
+            - 'coverage': coverage,
+            - 'novelty': novelty
+    }
+    '''
+    
+    # отбираем только пользователей и объекты на тестовом датасете, которые существуют в обучающем датасете
+    events_rank_test = get_common_user_items_dataset(events_test, events_train)
+    
+    # cast types to 'int32' (from 'int64') to shrink memory usage
+    recommendations = recommendations_src.astype({'userid': 'int32', 'itemid': 'int32', 'score': 'float32'})
+    events_rank_test = events_rank_test.astype({'userid': 'int32', 'itemid': 'int32'})
+
+    print('calculate confusion matrix ..')
+    cm = calc_metrics_confusion_matrix(events_rank_test, recommendations, top_k)
+    
+    print('calculate precision, recall .. ')
+    precision, recall = calc_metrics_precision_recall(cm)
+    print(f'    -> top@{top_k} precision = {100*precision:.4f}%, recall = {100*recall:.4f}%')
+
+    print('calculate NDCG .. ')
+    ndcg = calc_metrics_ndcg(cm, top_k)
+    print(f'    -> top@{top_k} NDCG = {100*ndcg:.4f}%')
+
+    print('calculate coverage ..')
+    coverage = calc_metrics_coverage(recommendations, items_df)
+    print(f'    -> top@{top_k} coverage = {100*coverage:.4f}%')
+
+    print('calculate novelty ..')
+    novelty = calc_metrics_novelty(events_train, recommendations)
+    print(f'    -> novelty = {100*novelty:.4f}%')
+
+    metrics = {
+        'top_k': top_k,
+        'precision': float(precision),
+        'recall': float(recall),
+        'NDCG': float(ndcg),
+        'coverage': float(coverage),
+        'novelty': float(novelty)
+    }
+    return metrics
+
+def get_top_100_popular_items(events_df: pd.DataFrame) -> pd.DataFrame:
+    '''
+    Get top 100 popular items counted by add-to-cart events sorted from max value descending
+    '''
+
+    # convert to events by type dataset
+    events_items_by_date = utils.events_convert_to_wide_form(events_df, by='items')
+    
+    # count events grouped by events type and get top 100 by count_cart sorted descending
+    items_top_100 = events_items_by_date.groupby(by=['itemid']) \
+        .agg(
+            count_view=('view', 'sum'), 
+            count_cart=('addtocart', 'sum'), 
+            count_buy=('transaction', 'sum')
+            ) \
+        .sort_values(by='count_cart', ascending=False) \
+        .reset_index() \
+        .head(100)
+    
+    # set score from 1 to 0.01 downwards
+    items_top_100['score'] = (100-items_top_100.index)/100
+    return items_top_100
