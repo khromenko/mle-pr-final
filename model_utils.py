@@ -5,6 +5,7 @@ import typing
 from scipy import sparse
 from implicit.als import AlternatingLeastSquares
 from sklearn.metrics import ndcg_score
+from sklearn.preprocessing import normalize
 # local imports
 import utils
 
@@ -60,12 +61,11 @@ def make_id_encoders(ids: pd.Series) -> tuple[dict, list]:
         user_mapping, user_reverse_mapping
 
         usage:
-            endcoded = user_mapping[userid]
-            userid = user_reverse_mapping[endcoded]
+            endcoded = object_mapping[objectid]
+            objectid = user_object_mapping[endcoded]
     see also:
         - dump_user_encoders()
-        - load_user_encoders()
-            
+        - load_user_encoders()            
     '''
 
     unique_ids = ids.unique()
@@ -76,6 +76,38 @@ def make_id_encoders(ids: pd.Series) -> tuple[dict, list]:
     
     # reverse mapping take id by it's index number
     reverse_mapping = {idx: id for id, idx in mapping.items()}
+
+    print(f'mapping created - size = {len(mapping)}')
+
+    return mapping, reverse_mapping
+
+def make_category_name_encoders(cat_names: list[str]) -> tuple[dict, list]:
+    '''
+    Create `category name` encoder mapping for applying with item-2-category csr matrix.
+    
+    Encoder is a dictionary with id as a unique name and it's index as a [encoded] value.
+
+    Also create reverse encoder for this id
+
+    params:
+        cat_names - list of `category names` that comply to a pattern 'cat_levelX_{id}' in one-hot-encoded category hierarchy matrix.
+    
+    return:
+        category_mapping, category_reverse_mapping
+
+        usage:
+            endcoded = category_mapping[cat_name]
+            cat_name = category_reverse_mapping[endcoded]
+    see also:
+        - make_id_encoders() - is the same logic for item_id and user_id
+                    
+    '''
+
+    # map name to it's number
+    mapping = {name: idx for idx, name in enumerate(cat_names)}
+    
+    # reverse mapping take name by it's index number
+    reverse_mapping = {idx: name for name, idx in mapping.items()}
 
     print(f'mapping created - size = {len(mapping)}')
 
@@ -246,31 +278,37 @@ def calc_metrics_confusion_matrix(events_rank_test: pd.DataFrame, recommendation
     '''
 
     # gt - "позитивные" объекты - явное наличие объекта в истории взаимодействия
-    events_calc = events_rank_test.copy()
+    
+    events_calc = events_rank_test[['userid', 'itemid']].set_index(['userid', 'itemid'])
     events_calc['gt'] = True
 
     # top_k
     recs = recommendations.groupby('userid').head(top_k)
-
-    cm = events_calc[['userid', 'itemid', 'gt']].merge(
-        recs[['userid', 'itemid', 'score']],
+    
+    cm = recs.join(
+        events_calc,
         on=['userid', 'itemid'],
         how='outer'
     )
+    print('merge done')
 
     # заполним пустоты, что равнозначно отрицательному значению - т.к. не попал в merge
     cm['gt'] = cm['gt'].fillna(0).astype(bool)
+    
     # pr - наличие рекомендаций по данному объекту
     cm['pr'] = cm['score'].notna()
         
     # tp - верное попадение
     cm['tp'] = cm['gt'] & cm['pr']
+
     # fp - неверное попадение
     cm['fp'] = ~cm['gt'] & cm['pr']
+
     # fn - неверное исключение
     cm['fn'] = cm['gt'] & ~cm['pr']
 
     return cm
+
 
 def calc_metrics_precision_recall(confusion_matrix: pd.DataFrame) -> tuple[float, float]:
     '''
@@ -395,9 +433,15 @@ def gather_metrics_for_recomendations(events_test: pd.DataFrame, events_train: p
     
     # отбираем только пользователей и объекты на тестовом датасете, которые существуют в обучающем датасете
     events_rank_test = get_common_user_items_dataset(events_test, events_train)
+
+    recommendations = recommendations_src
     
-    # cast types to 'int32' (from 'int64') to shrink memory usage
-    recommendations = recommendations_src.astype({'userid': 'int32', 'itemid': 'int32', 'score': 'float32'})
+    # установка индексов заранее позволяет чуть оптимизировать память при вычислениях (и сберечь notebook от падения, более 18Gb пытается выделить)
+    if recommendations_src.index.names != ['userid', 'itemid']:
+        # cast types to 'int32' (from 'int64') to shrink memory usage    
+        recommendations = recommendations_src.astype({'userid': 'int32', 'itemid': 'int32', 'score': 'float32'})
+        recommendations = recommendations_src[['userid', 'itemid', 'score']].set_index(['userid', 'itemid'])
+    
     events_rank_test = events_rank_test.astype({'userid': 'int32', 'itemid': 'int32'})
 
     print('calculate confusion matrix ..')
@@ -412,7 +456,7 @@ def gather_metrics_for_recomendations(events_test: pd.DataFrame, events_train: p
     print(f'    -> top@{top_k} NDCG = {100*ndcg:.4f}%')
 
     print('calculate coverage ..')
-    coverage = calc_metrics_coverage(recommendations, items_df)
+    coverage = calc_metrics_coverage(recommendations.reset_index(), items_df)
     print(f'    -> top@{top_k} coverage = {100*coverage:.4f}%')
 
     print('calculate novelty ..')
@@ -451,3 +495,61 @@ def get_top_100_popular_items(events_df: pd.DataFrame) -> pd.DataFrame:
     # set score from 1 to 0.01 downwards
     items_top_100['score'] = (100-items_top_100.index)/100
     return items_top_100
+
+def make_categories_levels_ohe_norm_decay(categories_levels_ohe: pd.DataFrame) -> pd.DataFrame:
+    '''
+    Формирование разложения категорий на ohe-кодированные значения иерархии, взвешенные по экспоненциальным коэффициентам и L2-нормированные (расстояние)
+    Применяется для применения полученных векторов объектов для расчета профиля пользователя через расчет усредненного взвешенного среднего векторов объектов, с которыми было взаимодействие.
+    И дальнейшего определения косинусного сходства
+
+    Args
+        - categories_levels_ohe предварительно подготовленнное one-hot кодирование категорий по уровням ирерархий (без взвешивания и нормирования), см. utils.category_transform_to_levels_wide_ohe()
+
+    '''
+
+    # сохраним категории, понадобится для восстановления исходного датасета после нормализации
+    categoryids = categories_levels_ohe['categoryid']
+
+    # оставим только колонки-значения
+    levels_ohe_decay = categories_levels_ohe.drop(columns=['categoryid', 'parentid', 'sibling_count', 'child_count', 'level' , 'levels_down', 'cat_level1', 'cat_level2', 'cat_level3', 'cat_level4', 'cat_level5', 'cat_level6'])
+
+    # добавим коэффициент разложения `g` на каждом уровне (экспоненциально убывающий на каждом уровне)
+    cats = ['cat_level1', 'cat_level2', 'cat_level3', 'cat_level4', 'cat_level5', 'cat_level6']
+    g = 0.5
+
+    # закодированные колонки-id-категорий
+    cols = levels_ohe_decay.columns
+
+    # перебираем каждый уровень со своим значением коэффициента g**i для формирования убывающих коэффициентов (1, 0.5, 0.25 ..)
+    for i, cat_level in enumerate(cats):
+        coef = g**i
+        
+        # отбираем колонки текущего уровня
+        level_cols = cols[cols.str.startswith(cat_level)]
+        for cat_col in level_cols:
+            
+            # применяем коэффициент
+            levels_ohe_decay[cat_col] = levels_ohe_decay[cat_col] * coef
+
+    # нормируем полученные вектора и восстановим форму датасета
+    levels_ohe_decay_norm = pd.DataFrame(normalize(levels_ohe_decay, norm='l2', axis=1), levels_ohe_decay.index, levels_ohe_decay.columns)
+
+    # соединим обратно категории с векторами
+    categories_levels_ohe_decay_norm = pd.concat([categoryids, levels_ohe_decay_norm], axis=1)
+
+    return categories_levels_ohe_decay_norm
+
+def save_items2category_csr_matrix(items2category_csr: sparse.csr_matrix):
+    '''
+    Dump items2category csr matrix to a file `{MODEL_PATH}/items2category_csr.npz`
+    '''
+    path = _get_data_path_model()
+    sparse.save_npz(f'{path}/items2category_csr.npz', items2category_csr)
+
+def load_items2category_csr_matrix() -> sparse.csr_matrix:
+    '''
+    Load items2category csr matrix from a file `{MODEL_PATH}/items2category_csr.npz`
+    '''
+    path = _get_data_path_model()
+    items2category_csr = sparse.load_npz(f'{path}/items2category_csr.npz')
+    return items2category_csr

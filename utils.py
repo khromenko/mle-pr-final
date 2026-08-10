@@ -240,8 +240,59 @@ def property_values_drop_duplicates(items_props_df: pd.DataFrame) -> pd.DataFram
     т.к. это событие не несет полезной информации - достаточно первичной записи нового значения в начальную дату
     '''
 
-    items_df_cleaned = items_props_df.drop_duplicates(subset=['itemid', 'property', 'value'])
-    return items_df_cleaned
+    items_props_df_cleaned = items_props_df.drop_duplicates(subset=['itemid', 'property', 'value'])
+    return items_props_df_cleaned
+
+def property_extract_item_category(items_props_df: pd.DataFrame) -> pd.DataFrame:
+    '''
+    Вытаскивание и преобразование свойства `categoryid` в отдельный признак объекта для компактного представления `itemid - categoryid`
+    '''
+
+    # выставляем индекс для быстрого поиска типа
+    # отбираем все свойства "categoryid"
+    # переименовываем для удосбства
+    # формируем окончательный набор и расположение колонок
+
+    items_categories = items_props_df \
+        .set_index('property') \
+        .loc['categoryid'] \
+        .rename(columns={'value': 'categoryid'}) \
+        .sort_values(by=['itemid', 'timestamp']) \
+        .reset_index(drop=True) \
+        [['itemid', 'timestamp', 'categoryid']]
+
+    return items_categories
+
+def property_values_drop_bad_category(items_categories: pd.DataFrame, items_props_df: pd.DataFrame, categories_df: pd.DataFrame) -> pd.DataFrame:
+    '''
+    Удаление тех объектов и их свойств из датасета `items_props_df`, у которых свойство categoryid ссылается на несуществующую категорию в датасете категорий `categories_df`
+    '''
+
+    # соединяем датасеты объектов с категориями с датасетом категорий - outer, чтобы захватить и не существующие связи
+    items_categories_joined = pd.merge(items_categories, categories_df, how='outer', on='categoryid', indicator=True)
+
+    # объекты с категорией, для которых нет связанных категорий
+    items_bad_category = items_categories_joined[items_categories_joined['_merge'] == 'left_only']
+
+    items_props_cleaned_df = items_props_df[~items_props_df['itemid'].isin(items_bad_category['itemid'])]
+    return items_props_cleaned_df
+
+def property_item_category_drop_bad_category(items_categories: pd.DataFrame, categories_df: pd.DataFrame) -> pd.DataFrame:
+    '''
+    Удаление тех объектов и их категорий из датасета `items_categories`, у которых свойство categoryid ссылается на несуществующую категорию в датасете категорий `categories_df`
+    - see also
+        - items_categories - сформирована с помощью property_extract_item_category()
+    '''
+
+    # соединяем датасеты объектов с категориями с датасетом категорий - outer, чтобы захватить и не существующие связи
+    items_categories_joined = pd.merge(items_categories, categories_df, how='outer', on='categoryid', indicator=True)
+
+    # объекты с категорией, для которых нет связанных категорий
+    items_bad_category = items_categories_joined[items_categories_joined['_merge'] == 'left_only']
+
+    items_categories_cleaned = items_categories[~items_categories['itemid'].isin(items_bad_category['itemid'])]
+    return items_categories_cleaned
+
 
 def events_add_month_date_features(events_df: pd.DataFrame) -> pd.DataFrame:
     '''
@@ -258,6 +309,13 @@ def events_remove_duplicates(events_df: pd.DataFrame) -> pd.DataFrame:
     Очистка дублей (полные копии в данных) - явная ошибка записи
     '''
     events_cleaned = events_df.drop_duplicates(ignore_index=True)
+    return events_cleaned
+
+def events_remove_bad_items(events_df: pd.DataFrame, items_props_df: pd.DataFrame) -> pd.DataFrame:
+    '''
+    Очистка событий от объектов по которым нет связанных свойств - битые ссылки или ошибки синхронизации датасетов
+    '''
+    events_cleaned = events_df[events_df['itemid'].isin(items_props_df['itemid'])]
     return events_cleaned
 
 def events_convert_to_wide_form(events_df: pd.DataFrame, by: typing.Literal['user','item'] = 'user') -> pd.DataFrame:
