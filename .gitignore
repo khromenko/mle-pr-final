@@ -173,3 +173,5 @@ data/**/*.parquet
 data/**/*.png
 data/**/*.json
 data/**/*.npz
+data/**/*.index
+

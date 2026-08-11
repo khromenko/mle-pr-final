@@ -2,10 +2,12 @@ import pandas as pd
 import json
 import numpy as np
 import typing
+import datetime
 from scipy import sparse
 from implicit.als import AlternatingLeastSquares
 from sklearn.metrics import ndcg_score
 from sklearn.preprocessing import normalize
+import faiss
 
 # local imports
 import utils
@@ -46,6 +48,23 @@ def _load_json(path, name):
         data = json.load(f)
     
     return data
+
+def event_train_test_split(events_df: pd.DataFrame, quantile = 0.8) -> tuple[pd.DataFrame, pd.DataFrame, datetime.date]:
+        '''
+        Разделение `events_df` на тренировочную и тестовые части по соотношению количества дат, заданному квантилем распределения (`quantile`)
+
+        return
+            events_train, events_test, split_date
+        '''
+
+        # split date by quantile
+        split_date = events_df['date'].quantile(q=quantile)
+
+        # разделяем выборки
+        events_train = events_df[events_df['date'] <= split_date]
+        events_test = events_df[events_df['date'] > split_date]
+
+        return events_train, events_test, split_date
 
 def make_id_encoders(ids: pd.Series) -> tuple[dict, list]:
     '''
@@ -560,7 +579,8 @@ def load_items2category_csr_matrix() -> sparse.csr_matrix:
     Load items2category csr matrix from a file `{MODEL_PATH}/items2category_csr.npz`
     '''
     path = _get_data_path_model()
-    items2category_csr = sparse.load_npz(f'{path}/items2category_csr.npz')
+    items2category_csr = sparse.load_npz(f'{path}/items2category_csr.npz').astype('float32')
+
     return items2category_csr
 
 def show_csr_matrix_row_values(matrix):
@@ -587,3 +607,68 @@ def show_vector_nonzero_values(vector):
     
     return '\n'.join([indx_str, values_str])
             
+
+def calc_user_cat_profile(user_item_rating: pd.DataFrame, items2category_csr: sparse.csr_matrix):
+    '''
+    Расчет профиля пользователя в виде усредненного взвешенного по рейтингу вектора категорий объектов пользователя 
+
+    Args
+        - user_item_rating - датасет взаимодействия пользователя с объектами
+            - itemid_enc - кодированный itemid
+            - rating - рейтинго объекта
+        items2category_csr - матрица разложения объектов на категории
+    '''
+
+    # берем вектора категорий пользователя (его объектов)
+    user_cat_vectors = items2category_csr[user_item_rating['itemid_enc']]
+
+    # веса = рейтинги
+    weights = user_item_rating['rating'].to_numpy().reshape(-1,1)
+
+    # поэлементо умножаем значения матрицы на веса
+    user_weighted_matrix = user_cat_vectors.multiply(weights)
+
+    # суммируем по столбцам (по категориям)
+    user_weighted_sum = np.array(user_weighted_matrix.sum(axis=0)).flatten()
+
+    # рассчитываем итоговое взвешенное среднее 
+    weighted_average = user_weighted_sum / weights.sum()
+
+    # профиль пользователя = это и есть вектор рассчитанного взвешенного среднего по категориям
+    return weighted_average.astype('float32')
+
+def faiss_save_index(index: faiss.IndexIVFFlat):
+    '''
+    Save faiss IndexIVFFlat index after it been trained
+    '''
+
+    path = _get_data_path_model()
+    faiss.write_index(index, f'{path}/faiss_ivfflat_index.index')
+
+def faiss_load_index() -> faiss.IndexIVFFlat:
+    '''
+    Load faiss IndexIVFFlat index after it been trained
+    '''
+
+    path = _get_data_path_model()
+    index = faiss.read_index(f'{path}/faiss_ivfflat_index.index')
+    return index
+
+def save_recommendations_category_faiss_raw(item_indices, item_scores):
+    '''
+    Dump content faiss recommendations for all users-2-category to item-2-categority similarity to a file `{MODEL_PATH}/user2category_items_recs_raw.npz`
+    '''
+    path = _get_data_path_model()
+    np.savez_compressed(f'{path}/user2category_items_recs_raw.npz', item_ids=item_indices, scores=item_scores)
+
+def load_recommendations_category_faiss_raw():
+    '''
+    Load content faiss recommendations for all users-2-category to item-2-categority similarity from a file `{MODEL_PATH}/user2category_items_recs_raw.npz`
+    '''
+    path = _get_data_path_model()
+    loaded_recs = np.load(f'{path}/user2category_items_recs_raw.npz')
+
+    item_indices = loaded_recs['item_ids']
+    item_scores = loaded_recs['scores']
+
+    return item_indices, item_scores
