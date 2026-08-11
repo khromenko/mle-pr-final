@@ -6,6 +6,7 @@ from scipy import sparse
 from implicit.als import AlternatingLeastSquares
 from sklearn.metrics import ndcg_score
 from sklearn.preprocessing import normalize
+
 # local imports
 import utils
 
@@ -238,15 +239,23 @@ def load_recommendations_als(type: typing.Literal['users','items'] = 'users') ->
     als_recommendations_df = pd.read_parquet(f'{data_path}/recommendations_als_{type}.parquet')
     return als_recommendations_df
 
-def calc_user_item_ratings(user_item_events: pd.DataFrame) -> pd.Series:
+def calc_user_item_ratings(events_train: pd.DataFrame) -> pd.DataFrame:
     '''
-    Расчет рейтинга по объекту для пользователя по количеству совершенных событий по всему датасету user_item_events
+    Расчет рейтинга объектов для пользователей по количеству совершенных событий
     
+    rating = (1 x view) + (3 x addtocart) + (5 x transaction)
+
     return
-        rating = (1 x view) + (3 x addtocart) + (5 x transaction)
+        user_item_events - развернутый датасет по пользователю, объектам, событиям и рейтингу каждого объекта
     '''
-    ratings = 1*user_item_events['view'] + 3*user_item_events['addtocart'] + 5*user_item_events['transaction']
-    return ratings
+
+    # развернем события в сводную таблицу по userid, itemid для явного выделения типов событий
+    user_item_events = utils.events_convert_to_user_item_event_counts(events_train).fillna(0)
+
+    # рассчитаем баллы рейтинга itemid за вклад по каждому типу событий
+    user_item_events['rating'] = 1*user_item_events['view'] + 3*user_item_events['addtocart'] + 5*user_item_events['transaction']
+
+    return user_item_events
 
 def get_common_user_items_dataset(df1: pd.DataFrame, df2: pd.DataFrame) -> pd.DataFrame:
     '''
@@ -553,3 +562,28 @@ def load_items2category_csr_matrix() -> sparse.csr_matrix:
     path = _get_data_path_model()
     items2category_csr = sparse.load_npz(f'{path}/items2category_csr.npz')
     return items2category_csr
+
+def show_csr_matrix_row_values(matrix):
+    '''
+    Выводит индексы и значения по строкам csr-матрицы
+    '''
+    rows = [matrix.indices[ptr:matrix.indptr[idx+1]] for idx, ptr in enumerate(matrix.indptr) if idx+1 < len(matrix.indptr)]
+    
+    rows_str = []
+    for i, row in enumerate(rows):
+        row_str = [f'{col} = {matrix[i,col]:.4f}' for col in row]
+        rows_str.append(f'{row_str}')
+    
+    return '\n'.join(rows_str)
+
+def show_vector_nonzero_values(vector):
+    '''
+    Выводит индексы и значения не нулевых элементов вектора
+    '''
+    indxs = np.nonzero(vector)[0]
+    
+    indx_str = f" indx: {[f'{idx:<6}' for idx in indxs]}"
+    values_str = f"value: {[f'{val:.4f}' for val in vector[indxs]]}"
+    
+    return '\n'.join([indx_str, values_str])
+            
