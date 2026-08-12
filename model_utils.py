@@ -49,23 +49,21 @@ def _load_json(path, name):
     
     return data
 
-def event_train_test_split(events_df: pd.DataFrame, quantile = 0.8) -> tuple[pd.DataFrame, pd.DataFrame, datetime.date]:
-        '''
-        Разделение `events_df` на тренировочную и тестовые части по соотношению количества дат, заданному квантилем распределения (`quantile`)
+def event_train_test_split(events_df: pd.DataFrame, split_date) -> tuple[pd.DataFrame, pd.DataFrame]:
+    '''
+    Разделение `events_df` на тренировочную и тестовые части по дате
 
-        return
-            events_train, events_test, split_date
-        '''
+    return
+        events_train, events_test
+    '''
 
-        # split date by quantile
-        split_date = events_df['date'].quantile(q=quantile)
+    # разделяем выборки
+    events_train = events_df[events_df['date'] <= split_date].copy()
+    events_test = events_df[events_df['date'] > split_date].copy()
 
-        # разделяем выборки
-        events_train = events_df[events_df['date'] <= split_date]
-        events_test = events_df[events_df['date'] > split_date]
+    return events_train, events_test
 
-        return events_train, events_test, split_date
-
+        
 def make_id_encoders(ids: pd.Series) -> tuple[dict, list]:
     '''
     Create id encoder mapping for applying with user-2-item csr matrix.
@@ -672,3 +670,25 @@ def load_recommendations_category_faiss_raw():
     item_scores = loaded_recs['scores']
 
     return item_indices, item_scores
+
+def make_items_categories_events_count(events_df: pd.DataFrame) -> pd.DataFrame:
+    '''
+    Формирование датасета количества событий по категории
+    '''
+    # раскладываем по типам событий
+    events_for_item_by_date = utils.events_convert_to_wide_form(events_df, by='item')
+    
+    # подгружаем датасет категорй объектов
+    items_categories_level = load_dataset_model('items_categories')
+
+    # объединяем с событиями
+    events_items_categories = events_for_item_by_date.join(items_categories_level.set_index('itemid'), on='itemid', how='inner')
+
+    # сформируем агрегаты по категориям и событиям
+    events_items_categories_events_count = events_items_categories. \
+        groupby('categoryid')[['view', 'addtocart', 'transaction']] \
+        .sum() \
+        .reset_index() \
+        .astype('int32')
+    
+    return events_items_categories_events_count
