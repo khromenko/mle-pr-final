@@ -1,4 +1,5 @@
 import pandas as pd
+import polars as pl
 import json
 import numpy as np
 import typing
@@ -25,6 +26,13 @@ def save_dataset_model(df: pd.DataFrame, name: str):
     data_path = _get_data_path_model()
     df.to_parquet(f'{data_path}/{name}.parquet')
 
+def save_pl_dataset_model(lf: pl.LazyFrame, name: str):
+    '''
+    Save polars dataset as a modeling result in $DATA_PATH_MODEL/{name}.parquet file
+    '''
+    data_path = _get_data_path_model()
+    lf.sink_parquet(f'{data_path}/{name}.parquet')
+
 def load_dataset_model(name: str) -> pd.DataFrame:
     '''
     Load dataset as a modeling result from $DATA_PATH_MODEL/{name}.parquet file
@@ -32,6 +40,12 @@ def load_dataset_model(name: str) -> pd.DataFrame:
     data_path = _get_data_path_model()
     return pd.read_parquet(f'{data_path}/{name}.parquet')
 
+def load_pl_dataset_model(name: str) -> pl.LazyFrame:
+    '''
+    Load polars LazyFrame dataset as a modeling result from $DATA_PATH_MODEL/{name}.parquet file
+    '''
+    data_path = _get_data_path_model()
+    return pl.scan_parquet(f'{data_path}/{name}.parquet')
 
 def _dump_json(data, path, name):
     '''

@@ -174,4 +174,5 @@ data/**/*.png
 data/**/*.json
 data/**/*.npz
 data/**/*.index
-
+data/**/*.cbm
+catboost_info/**.*
