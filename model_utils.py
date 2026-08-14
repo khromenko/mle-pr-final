@@ -9,6 +9,7 @@ from implicit.als import AlternatingLeastSquares
 from sklearn.metrics import ndcg_score
 from sklearn.preprocessing import normalize
 import faiss
+from catboost import CatBoostClassifier
 
 # local imports
 import utils
@@ -706,3 +707,42 @@ def make_items_categories_events_count(events_df: pd.DataFrame) -> pd.DataFrame:
         .astype('int32')
     
     return events_items_categories_events_count
+
+def exec_ranking_pipeline(features_for_rank: pd.DataFrame, model_cb: CatBoostClassifier, result_df_name: str):
+    '''
+    Выполнение процедуры (пайплайна) ранжирования кандидатов (вместе с дополнительными признаками).
+    Это 2-ой этап 2-х этапного подхода к рекомендациям.
+    Возвращает топ-100 предложений для каждого пользователя
+
+    Args
+        features_for_rank - датасет с кандидатами и признаками для ранжирования
+            - содержит признаки - ['score_als', 'score_content', 'score_popular', 'cat_level',	'cat_items_count']            
+        model_cb - обученная модель CatBoostClassifier
+
+    Return
+        score_cb_rank - оценка модели ранжирования
+        rank - ранг объекта (от 1 до 100), чем меньше значение тем более ценная рекомендация
+
+    '''
+    print('start prediction ..')
+
+    # выполняем расчет предсказаний (ранжирование)
+    feature_cols = ['score_als', 'score_content', 'score_popular', 'cat_level',	'cat_items_count']
+    predictions = np.array(model_cb.predict_proba(features_for_rank[feature_cols])[:,1], dtype=np.float32)
+
+    print('start ranking ..')
+
+    # дополним датасет оценкой ранжирования
+    # добавим ранг как порядок самых важных объектов 
+    # оставим первые топ-100 рекомендаций для каждого пользователя
+
+    result = (pl.LazyFrame(features_for_rank)
+        .with_columns(score_cb_rank = predictions)
+        .with_columns(pl.col('score_cb_rank')
+                      .rank(method='ordinal', descending=True)
+                      .over('userid'))
+        .filter(pl.col('rank') <= 100)
+        .sort(['userid', 'rank'])
+    )
+    save_pl_dataset_model(result, result_df_name)
+    
