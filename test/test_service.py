@@ -4,7 +4,7 @@ import random
 from random import randint, choice
 from app import logging_config
 from fastapi import status
-from fastapi.testclient import TestClient
+#from fastapi.testclient import TestClient
 
 '''
 Test cases for recommendations service application
@@ -21,7 +21,7 @@ log = logging_config.create_logger(__name__)
 recsys_url='http://localhost:8000/get_recommendations'
 
 # random 10-sample from user personal recs dataset
-sample_user_ids = [1326627, 1202008, 22070, 1170563, 35087, 1030306, 358718, 1351299, 802001, 957176]
+sample_user_ids = [124784, 1091881, 14250, 1372072, 1178265,  985374,  450557, 1311051, 955587, 68683]
 
 def setup_module():
     random.seed(14)    

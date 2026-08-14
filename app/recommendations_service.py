@@ -33,15 +33,17 @@ async def lifespan_listener(app: FastAPI):
     ml_model = ModelHandler()
     
     # setup .env file
-    #ML_MODEL_USER_RECS_PATH = data/recsys/candidates_to_rank.parquet
-    #ML_MODEL_COMMON_RECS_PATH = data/recsys/recommendations_top_100_pop.parquet
+    # APP_ML_MODEL_USER_RECS_CANDIDATES_PATH = data/recsys/features_for_rank.parquet
+    # APP_ML_MODEL_TOP_100_POPULAR_PATH = data/recsys/items_top_100_popular.parquet
+    # APP_ML_RANK_MODEL_PATH data/recsys/model_catboost_clsf.cbm
 
-    user_data_path = app_utils._get_app_param('APP_ML_MODEL_USER_RECS_PATH')
-    common_data_path = app_utils._get_app_param('APP_ML_MODEL_COMMON_RECS_PATH')
-    
-    ml_model.init_model(user_path=user_data_path, user_columns=['user_id', 'item_id', 'rank'],  common_path=common_data_path)
+    user_data_path = app_utils._get_app_param('APP_ML_MODEL_USER_RECS_CANDIDATES_PATH')
+    common_data_path = app_utils._get_app_param('APP_ML_MODEL_TOP_100_POPULAR_PATH')
+    rank_model_path = app_utils._get_app_param('APP_ML_RANK_MODEL_PATH')
 
-    log.debug('model is loaded')
+    ml_model.init_model(user_path=user_data_path, common_path=common_data_path, rank_model_path=rank_model_path)
+
+    log.debug('ml model handler is loaded')
 
     yield
     log.info('app stoping:  (%s)', app)
