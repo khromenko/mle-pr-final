@@ -1,8 +1,12 @@
 import requests
 import random
 from random import randint, choice
-from app import logging_config
 from fastapi import status
+
+# local imports
+from app import logging_config
+from app import app_utils
+import test_data
 
 '''
 Test cases for user event store service
@@ -16,21 +20,18 @@ run test
 
 log = logging_config.create_logger(__name__)
 
-event_store_url='http://localhost:8001'
+event_store_url = app_utils.get_app_param('APP_EVENT_STORE_SERVICE_URL')
 
-# random 10-sample from user personal recs dataset
-sample_user_ids = [1326627, 1202008, 22070, 1170563, 35087, 1030306, 358718, 1351299, 802001, 957176]
-
-# random 10-sample item ids
-sample_item_ids = [43854569, 55307683, 21692972, 92255425, 28259199, 31430656, 41666510, 32859902, 24001400, 80091826]
+sample_user_ids = test_data.sample_user_ids
+sample_item_ids = test_data.sample_item_ids
 
 def setup_module():
     random.seed(14)    
 
 def _genereate_user_event():
     params = {
-        'user_id': choice(sample_user_ids),  #randint(0, 1320000), 
-        'item_id': choice(sample_item_ids) #randint(0, 930000)
+        'user_id': choice(sample_user_ids),
+        'item_id': choice(sample_item_ids)
     }    
     return params
 
@@ -110,7 +111,7 @@ def test_get_store():
         log.debug(f'response status = {response.status_code}, data = {response.text}')
         
         if status.HTTP_200_OK == resp_status:
-            log.debug(f'successfully got events store = {response.json()})')            
+            log.debug(f'successfully got events store = {response.json()}')            
         
         else:
             log.error('response reason = %s', response.reason)

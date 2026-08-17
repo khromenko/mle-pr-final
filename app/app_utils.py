@@ -1,7 +1,7 @@
 import dotenv
 import os
 
-def _get_app_param(param_name: str) -> str:
+def get_app_param(param_name: str) -> str:
     '''
     Получает параметры сервиса из переменных окружения (см. .env-файл)
     '''
@@ -17,7 +17,7 @@ def get_path(env_name: str):
     '''
     Получение пути файлов из переменных окружения и проверка наличия директории 
     '''
-    path = _get_app_param(env_name)
+    path = get_app_param(env_name)
     os.makedirs(path, exist_ok=True)
 
     return path 

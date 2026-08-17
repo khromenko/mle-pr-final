@@ -2,9 +2,13 @@ from pytest import Parser, FixtureRequest, fixture, skip, mark
 import requests
 import random
 from random import randint, choice
-from app import logging_config
 from fastapi import status
-#from fastapi.testclient import TestClient
+
+# local imports
+from app import logging_config
+from app import app_utils
+import test_data
+
 
 '''
 Test cases for recommendations service application
@@ -18,10 +22,10 @@ run test
 
 log = logging_config.create_logger(__name__)
 
-recsys_url='http://localhost:8000/get_recommendations'
+recsys_service_url = app_utils.get_app_param('APP_RECSYS_SERVICE_URL')
+recsys_service_get_recs_url=f'{recsys_service_url}/get_recommendations'
 
-# random 10-sample from user personal recs dataset
-sample_user_ids = [124784, 1091881, 14250, 1372072, 1178265,  985374,  450557, 1311051, 955587, 68683]
+sample_user_ids = test_data.sample_user_ids
 
 def setup_module():
     random.seed(14)    
@@ -37,7 +41,7 @@ def _genereate_user_params():
 def test_offline(test_case: str):
     if test_case != 'offline': skip('skip not "offline" test case')
 
-    url = f'{recsys_url}_offline'
+    url = f'{recsys_service_get_recs_url}_offline'
     params = _genereate_user_params()
     
     log.debug(f'offline: params = {params}, url = {url}')
@@ -63,7 +67,7 @@ def test_offline(test_case: str):
 def test_online(test_case: str):
     if test_case != 'online': skip('skip not "online" test case')
 
-    url = f'{recsys_url}_online'
+    url = f'{recsys_service_get_recs_url}_online'
     params = _genereate_user_params()
     
     log.debug(f'online: params = {params}, url = {url}')
@@ -86,7 +90,7 @@ def test_online(test_case: str):
 def test_full(test_case: str):
     if test_case != 'full': skip('skip not "full" test case')
 
-    url = f'{recsys_url}_full'
+    url = f'{recsys_service_get_recs_url}_full'
     params = _genereate_user_params()
     
     log.debug(f'full: params = {params}, url = {url}')
@@ -110,7 +114,7 @@ def test_full(test_case: str):
         log.error('fail to connect to running service - %s', e)
 
 def test_stats():
-    url = 'http://localhost:8000/stats'
+    url = f'{recsys_service_url}/stats'
 
     log.debug(f'get stats - url = {url}')
     

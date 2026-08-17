@@ -14,6 +14,12 @@ from app import app_utils
 '''
 Main recomendations service application
 
+Usage:
+    - POST /get_recommendations_offline - offline recs for user, prepared in a nightly ml-model forecasting
+    - POST /get_recommendations_online - online recs for user, based on most recent user's history
+    - POST /get_recommendations_full - get compbined recs from offline and online
+    - GET /stats - get usage statistics
+
 run app:
     - uvicorn app.recommendations_service:app --port 8000 # --reload --reload-dir app
 
@@ -25,8 +31,13 @@ log = logging_config.create_logger(__name__)
 ml_model: ModelHandler = None
 stats = {}
 
+# TODO - мониторинг prometheus
+
 @asynccontextmanager
 async def lifespan_listener(app: FastAPI):
+    '''
+    Ml-model initialization at application startup and clean-up at shutdown
+    '''
     log.info('app starting (%s)', app)
     
     global ml_model
@@ -37,9 +48,9 @@ async def lifespan_listener(app: FastAPI):
     # APP_ML_MODEL_TOP_100_POPULAR_PATH = data/recsys/items_top_100_popular.parquet
     # APP_ML_RANK_MODEL_PATH data/recsys/model_catboost_clsf.cbm
 
-    user_data_path = app_utils._get_app_param('APP_ML_MODEL_USER_RECS_CANDIDATES_PATH')
-    common_data_path = app_utils._get_app_param('APP_ML_MODEL_TOP_100_POPULAR_PATH')
-    rank_model_path = app_utils._get_app_param('APP_ML_RANK_MODEL_PATH')
+    user_data_path = app_utils.get_app_param('APP_ML_MODEL_USER_RECS_CANDIDATES_PATH')
+    common_data_path = app_utils.get_app_param('APP_ML_MODEL_TOP_100_POPULAR_PATH')
+    rank_model_path = app_utils.get_app_param('APP_ML_RANK_MODEL_PATH')
 
     ml_model.init_model(user_path=user_data_path, common_path=common_data_path, rank_model_path=rank_model_path)
 
@@ -49,6 +60,9 @@ async def lifespan_listener(app: FastAPI):
     log.info('app stoping:  (%s)', app)
 
 def get_ml_model():
+    '''
+    Check that model was successfully loaded
+    '''
     if(ml_model == None):
         raise(RuntimeError('ml model was not loaded'))
     return ml_model
@@ -56,12 +70,10 @@ def get_ml_model():
 app = FastAPI(title='Recomendations service', lifespan=lifespan_listener)
 log.info('FastApi app started (%s)', app)
 
-# Комментарий ревьюера
-# Depends(get_ml_model)- хорошая практика
 @app.post('/get_recommendations_offline')
 def get_recommendations_offline(user_id: int, top_k: int = 10, model: ModelHandler = Depends(get_ml_model)):
     '''
-    Offline recommendations for user prepared by ml-model
+    API request to get offline recommendations for user prepared by ml-model
     '''
 
     log.debug(f'get offline recs for user_id {user_id}, top_k = {top_k}') 
@@ -76,8 +88,8 @@ def get_recommendations_offline(user_id: int, top_k: int = 10, model: ModelHandl
 @app.post('/get_recommendations_online')
 def get_recommendations_online(user_id: int, recent_n: int = 3, top_k: int = 10):
     '''
-    Online recommendations for user based on user's recent history and content service for similar items.
-    The result is the top_k of the merged list of 3 most recent item's top_k similar items sorted by by their score
+    API request to get online recommendations for user based on user's recent history and content service for similar items.
+    The result is the top_k of the merged list of 3 most recent item's top_k similar items sorted by their score
     '''
 
     log.debug(f'get online recs for user_id {user_id}, top_k = {top_k}') 
@@ -92,7 +104,7 @@ def get_recommendations_online(user_id: int, recent_n: int = 3, top_k: int = 10)
 @app.post('/get_recommendations_full')
 def get_recommendations_full(user_id: int, recent_n: int = 3, top_k: int = 10, model: ModelHandler = Depends(get_ml_model)):
     '''
-    Offline + online recomendations combo.
+    API request to get offline + online recomendations combo.
     If there is online recommendations for user they are mixed with offline recommendations on a even-odd order
     '''
     log.debug(f'get full recs for user_id {user_id}, top_k = {top_k}') 
@@ -113,7 +125,6 @@ def get_recommendations_full(user_id: int, recent_n: int = 3, top_k: int = 10, m
     # trim if it is more than top_k
     result_recs = result_recs[:top_k]
 
-    # it is strange if there is no recs - so mark this response as a special 204 code
     if len(result_recs) == 0:
         _add_stat_counter('full_recs_empty_query_count')
         return Response(status_code=status.HTTP_204_NO_CONTENT)
@@ -124,12 +135,20 @@ def get_recommendations_full(user_id: int, recent_n: int = 3, top_k: int = 10, m
 
 @app.get('/stats')
 def get_stats(model: ModelHandler = Depends(get_ml_model)):
+    '''
+    API request to get usage stats
+    '''
+
     response = stats | model.get_stats()
     return JSONResponse(response)
 
 # ------------------
 
 def _query_offline_recs(user_id, top_k, model):
+    '''
+    Execute offline recs retrival
+    '''
+
     recs = model.get_recommendations_offline(user_id, top_k)
     if len(recs) == 0:
         _add_stat_counter('offline_recs_empty_query_count')
@@ -138,6 +157,10 @@ def _query_offline_recs(user_id, top_k, model):
     return recs
 
 def _process_online_recs(user_id: int, recent_n: int, top_k: int):
+    '''
+    Execute online recs retrieval
+    '''
+
     recs = []
 
     # 1 - get user recent history
@@ -151,17 +174,21 @@ def _process_online_recs(user_id: int, recent_n: int, top_k: int):
 
 
 def _query_user_event_history(user_id: int, recent_n: int):
-    event_store_url='http://localhost:8001/event' 
+    '''
+    Call event store service to get recent user items history
+    '''
+    event_store_service_url = app_utils.get_app_param('APP_EVENT_STORE_SERVICE_URL')
+    event_store_api_url=f'{event_store_service_url}/event' 
     params = {
         'user_id': user_id,
         'recent_n': recent_n
     }    
-    log.debug(f'get user events - url = {event_store_url}, params = {params}')    
+    log.debug(f'get user events - url = {event_store_api_url}, params = {params}')    
 
     history_items = []
 
     try:
-        response = requests.get(url=event_store_url, params=params)
+        response = requests.get(url=event_store_api_url, params=params)
         resp_status = response.status_code
         
         log.debug(f'response status = {response.status_code}, data = {response.text}')
@@ -187,10 +214,11 @@ def _query_user_event_history(user_id: int, recent_n: int):
     
     return history_items
 
-# Комментарий ревьюера
-# sim_items_result инициализируется None, и если все запросы к content-сервису вернут пустые словари, 
-# то после цикла sim_items_result останется None, и вызов .sort_values может упасть
 def _merge_history_items_recs(history_items, top_k):
+    '''
+    Make merged similar items list for user's items history by combining top_k similar items from each of them by their score
+    '''
+
     sim_items_result = None
 
     # collect sim items for recent items
@@ -201,34 +229,34 @@ def _merge_history_items_recs(history_items, top_k):
             sim_items_result = pd.DataFrame(sim_items)
         else:
             sim_items_result = pd.concat([sim_items_result, pd.DataFrame(sim_items)])
-            # Комментарий ревьюера
-            # Корректно
-
 
     # take sorted top_k of all items
-    sim_items_result = sim_items_result \
-            .sort_values(by='score', ascending=False) \
-            .reset_index(drop=True) \
-            .drop_duplicates(subset='item_id') \
-            .head(top_k)
-    recs = sim_items_result['item_id'].to_list()
+    if sim_items_result is not None:
+        sim_items_result = sim_items_result \
+                .sort_values(by='score', ascending=False) \
+                .reset_index(drop=True) \
+                .drop_duplicates(subset='itemid') \
+                .head(top_k)
+        recs = sim_items_result['itemid'].to_list()
+    else:
+        recs = []
     return recs
 
 def _query_similar_items(item_id, top_k):
     log.debug(f'get similar items for items_id - {item_id}, top_k = {top_k}') 
 
-    #[TODO] - env 
-    event_store_url='http://localhost:8002/similar' 
+    content_service_url = app_utils.get_app_param('APP_CONTENT_SERVICE_URL')
+    content_service_api_url=f'{content_service_url }/similar' 
     params = {
         'item_id': item_id,
         'top_k': top_k
     }
     
-    log.debug(f'query content service - url = {event_store_url}, params = {params}')    
+    log.debug(f'query content service - url = {content_service_api_url}, params = {params}')    
 
     similar_items = {}
     try:
-        response = requests.get(url=event_store_url, params=params)
+        response = requests.get(url=content_service_api_url, params=params)
         resp_status = response.status_code
         
         log.debug(f'response status = {response.status_code}, data = {response.text}')

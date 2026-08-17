@@ -35,7 +35,7 @@ class ModelHandler():
         try:
             self.user_recs = pd.read_parquet(user_path, columns=self.rank_model_feature_cols)
             
-            # проверка, что все колонки - признаки переданы
+            # проверка, что все колонки присутствуют
             if len(set(self.user_recs.columns) & set(self.rank_model_feature_cols)) < len(self.rank_model_feature_cols):
                 raise RuntimeError(f'not all required feature columns exists in dataset - check this: {self.rank_model_feature_cols}')
 

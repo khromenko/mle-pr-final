@@ -16,8 +16,8 @@ Configure common logging framework
 # APP_LOG_DATE_FORMAT = %d.%m.%y %H:%M:%S
 
 LOG_DIR =  app_utils.get_path('APP_LOG_DIR')
-LOG_FORMAT = app_utils._get_app_param('APP_LOG_FORMAT') 
-DATE_FORMAT = app_utils._get_app_param('APP_LOG_DATE_FORMAT')
+LOG_FORMAT = app_utils.get_app_param('APP_LOG_FORMAT') 
+DATE_FORMAT = app_utils.get_app_param('APP_LOG_DATE_FORMAT')
 
 def root_config():
     logging.basicConfig(
