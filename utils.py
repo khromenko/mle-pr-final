@@ -243,25 +243,26 @@ def property_values_drop_duplicates(items_props_df: pd.DataFrame) -> pd.DataFram
     items_props_df_cleaned = items_props_df.drop_duplicates(subset=['itemid', 'property', 'value'])
     return items_props_df_cleaned
 
-def property_extract_item_category(items_props_df: pd.DataFrame) -> pd.DataFrame:
+def property_extract_item_property(items_props_df: pd.DataFrame, prop: typing.Literal['categoryid', 'available']) -> pd.DataFrame:
     '''
-    Вытаскивание и преобразование свойства `categoryid` в отдельный признак объекта для компактного представления `itemid - categoryid`
+    Вытаскивание и преобразование свойства `'categoryid' | 'available'` в отдельный признак объекта для компактного представления историчности данного признака
     '''
 
     # выставляем индекс для быстрого поиска типа
-    # отбираем все свойства "categoryid"
+    # отбираем все свойства нужного типа
     # переименовываем для удосбства
     # формируем окончательный набор и расположение колонок
 
-    items_categories = items_props_df \
+    items_prop = items_props_df \
         .set_index('property') \
-        .loc['categoryid'] \
-        .rename(columns={'value': 'categoryid'}) \
+        .loc[prop] \
+        .rename(columns={'value': prop}) \
         .sort_values(by=['itemid', 'timestamp']) \
         .reset_index(drop=True) \
-        [['itemid', 'timestamp', 'categoryid']]
+        .astype({prop: 'int'})  \
+        [['itemid', 'timestamp', prop]]
 
-    return items_categories
+    return items_prop
 
 def property_values_drop_bad_category(items_categories: pd.DataFrame, items_props_df: pd.DataFrame, categories_df: pd.DataFrame) -> pd.DataFrame:
     '''
