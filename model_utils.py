@@ -3,7 +3,7 @@ import polars as pl
 import json
 import numpy as np
 import typing
-import datetime
+from datetime import datetime, timedelta
 from scipy import sparse
 from implicit.als import AlternatingLeastSquares
 from sklearn.metrics import ndcg_score
@@ -64,17 +64,27 @@ def _load_json(path, name):
     
     return data
 
-def event_train_test_split(events_df: pd.DataFrame, split_date) -> tuple[pd.DataFrame, pd.DataFrame]:
+def event_train_test_split_window(events_df: pd.DataFrame, split_date) -> tuple[pd.DataFrame, pd.DataFrame]:
     '''
-    Разделение `events_df` на тренировочную и тестовые части по дате
+    Разделение `events_df` на тренировочную и тестовые части по дате с выделением временного окна.
+    - временное окно обучения - 90 дней
+    - окно тестирования - 15 дней
 
     return
         events_train, events_test
     '''
-
+    window_90 = timedelta(days=90)
+    window_15 = timedelta(days=15)
+    
     # разделяем выборки
-    events_train = events_df[events_df['date'] <= split_date].copy()
-    events_test = events_df[events_df['date'] > split_date].copy()
+    events_train = events_df[
+        (events_df['date'] >= split_date-window_90) &
+        (events_df['date'] < split_date)
+        ].copy()
+    events_test = events_df[
+        (events_df['date'] >= split_date) &
+        (events_df['date'] < split_date + window_15)
+         ].copy()
 
     return events_train, events_test
 
