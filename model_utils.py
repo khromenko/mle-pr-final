@@ -88,6 +88,71 @@ def event_train_test_split_window(events_df: pd.DataFrame, split_date) -> tuple[
 
     return events_train, events_test
 
+def event_train_test_rank_split(events_test_df: pd.DataFrame, train_period = 10) -> tuple[pd.DataFrame, pd.DataFrame]:
+    '''
+    Разделение `events_test_df` на тренировочную и тестовые части для модели ранжирования, согласно окну тестирования в `train_period` дней
+    
+    return
+        events_rank_train, events_rank_test
+    '''
+    # разделяем выборки
+    events_rank_train = events_test_df[
+        (events_test_df['date'] < events_test_df['date'].min() + timedelta(days=train_period))
+        ].copy()
+    
+    events_rank_test = events_test_df.drop(events_rank_train.index)
+
+    return events_rank_train, events_rank_test
+
+
+def split_item_catalog(items_props_df: pd.DataFrame, split_date: datetime.date) -> pd.DataFrame :
+    '''
+    Процедура формирования продуктового каталога из первичного датасета свойств объектов на базе анализа признака `available`, как маркера актуальности объекта
+    Args
+        split_date - дата разделения событий на train/test, до которой необходимо отфильтровать объекты
+    '''
+
+    # отбираем все свойства меньше даты разделения
+    items_props_split = items_props_df[items_props_df['timestamp'] < split_date]
+
+    # 1 - соберем все уникальные объекты, которые встречались по датам в виде общей истории
+    items_catalog_raw = (items_props_split
+            .groupby('timestamp')['itemid'].unique()
+            .reset_index()
+            .explode('itemid')
+            .reset_index(drop=True)
+            .sort_values(by=['timestamp', 'itemid'])
+    )
+
+    # 2 - выделим явно историчность признака available из группы свойств
+    items_available = utils.property_extract_item_property(items_props_split, prop='available')
+
+    # 3 - соединим историчность объект и его историю признака available
+    items_catalog_with_status = (items_catalog_raw
+        .join(
+            items_available.set_index(['timestamp', 'itemid']), 
+            on=['timestamp', 'itemid'], 
+            how='left')
+        )
+
+    # 4 - добавим последний (актуальный) статус
+    items_catalog_with_status['last_status'] = items_catalog_with_status.groupby('itemid')['available'].transform('last')
+
+    # 5 - заполним пустые значения 
+    # - до установки первого статуса как 1, так как по-умолчанию считаем объект активным
+    # - для повторных записи протанслируем последний установленный по дате
+
+    # сначала делаем forward fill, чтобы заполнить впереди идущие пустые события последним актуальным
+    items_catalog_with_status['available'] = items_catalog_with_status.groupby('itemid')['available'].transform('ffill')
+
+    # затем заполняем оставшиеся пустые значения вначале как 1 по-умолчанию - это появление объекта до того, как был явно задан его статус
+    items_catalog_with_status['available'] = items_catalog_with_status['available'].fillna(1)
+
+    # 6 - осталось удалить дублирующие записи, которые унаследованы от п.1 и п.3, и оставить только уникальное изменение статуса
+    items_catalog_with_status = items_catalog_with_status.drop_duplicates(subset=['itemid', 'available']).reset_index(drop=True)
+
+    return items_catalog_with_status
+
         
 def make_id_encoders(ids: pd.Series) -> tuple[dict, list]:
     '''
@@ -183,13 +248,13 @@ def dump_user_encoders(user_encoder):
     path = _get_data_path_model()
     _dump_json(user_encoder, path, 'user_encoder')
 
-def dump_item_encoders(item_encoder):
+def dump_item_encoders(item_encoder, name = 'item_encoder'):
     '''
     Save item encoder mapping data to file
     '''    
 
     path = _get_data_path_model()
-    _dump_json(item_encoder, path, 'item_encoder')
+    _dump_json(item_encoder, path, name)
 
 def load_user_encoders():
     '''
@@ -198,11 +263,11 @@ def load_user_encoders():
 
     return _load_id_encoders('user_encoder')
 
-def load_item_encoders():
+def load_item_encoders(name = 'item_encoder'):
     '''
     Load item encoder mapping data from file
     '''    
-    return _load_id_encoders('item_encoder')
+    return _load_id_encoders(name)
 
 def save_user2items_csr_matrix(user_items_csr: sparse.csr_matrix):
     '''
@@ -559,7 +624,7 @@ def make_categories_levels_ohe_norm_decay(categories_levels_ohe: pd.DataFrame) -
     '''
 
     # сохраним категории, понадобится для восстановления исходного датасета после нормализации
-    categoryids = categories_levels_ohe['categoryid']
+    categoryids = categories_levels_ohe['categoryid'].astype('int')
 
     # оставим только колонки-значения
     levels_ohe_decay = categories_levels_ohe.drop(columns=['categoryid', 'parentid', 'sibling_count', 'child_count', 'level' , 'levels_down', 'cat_level1', 'cat_level2', 'cat_level3', 'cat_level4', 'cat_level5', 'cat_level6'])
@@ -590,19 +655,19 @@ def make_categories_levels_ohe_norm_decay(categories_levels_ohe: pd.DataFrame) -
 
     return categories_levels_ohe_decay_norm
 
-def save_items2category_csr_matrix(items2category_csr: sparse.csr_matrix):
+def save_items2category_csr_matrix(items2category_csr: sparse.csr_matrix, name = 'items2category_csr'):
     '''
-    Dump items2category csr matrix to a file `{MODEL_PATH}/items2category_csr.npz`
+    Dump items2category csr matrix to a file `{MODEL_PATH}/{name}.npz`
     '''
     path = _get_data_path_model()
-    sparse.save_npz(f'{path}/items2category_csr.npz', items2category_csr)
+    sparse.save_npz(f'{path}/{name}.npz', items2category_csr)
 
-def load_items2category_csr_matrix() -> sparse.csr_matrix:
+def load_items2category_csr_matrix(name = 'items2category_csr') -> sparse.csr_matrix:
     '''
-    Load items2category csr matrix from a file `{MODEL_PATH}/items2category_csr.npz`
+    Load items2category csr matrix from a file `{MODEL_PATH}/{name}.npz`
     '''
     path = _get_data_path_model()
-    items2category_csr = sparse.load_npz(f'{path}/items2category_csr.npz').astype('float32')
+    items2category_csr = sparse.load_npz(f'{path}/{name}.npz').astype('float32')
 
     return items2category_csr
 
@@ -750,7 +815,8 @@ def exec_ranking_pipeline(features_for_rank: pd.DataFrame, model_cb: CatBoostCla
         .with_columns(score_cb_rank = predictions)
         .with_columns(pl.col('score_cb_rank')
                       .rank(method='ordinal', descending=True)
-                      .over('userid'))
+                      .over('userid')
+                      .alias('rank'))
         .filter(pl.col('rank') <= 100)
         .sort(['userid', 'rank'])
     )
