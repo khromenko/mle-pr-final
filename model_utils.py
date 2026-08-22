@@ -90,8 +90,11 @@ def event_train_test_split_window(events_df: pd.DataFrame, split_date) -> tuple[
 
 def event_train_test_rank_split(events_test_df: pd.DataFrame, train_period = 10) -> tuple[pd.DataFrame, pd.DataFrame]:
     '''
-    Разделение `events_test_df` на тренировочную и тестовые части для модели ранжирования, согласно окну тестирования в `train_period` дней
-    
+    Разделение `events_test_df` на тренировочную и тестовые части для модели ранжирования, согласно окну тестирования в `train_period` дней.
+    - предполагается соглашение, что `events_test_df` содержит данные за 15 дней
+    - поэтому `train_period` равен 10 дней по-умолчанию - данные попадают в `events_rank_train`
+    - оставшиеся дни (5 дней) попадают в `events_rank_test`
+        
     return
         events_rank_train, events_rank_test
     '''
@@ -108,6 +111,7 @@ def event_train_test_rank_split(events_test_df: pd.DataFrame, train_period = 10)
 def split_item_catalog(items_props_df: pd.DataFrame, split_date: datetime.date) -> pd.DataFrame :
     '''
     Процедура формирования продуктового каталога из первичного датасета свойств объектов на базе анализа признака `available`, как маркера актуальности объекта
+    
     Args
         split_date - дата разделения событий на train/test, до которой необходимо отфильтровать объекты
     '''

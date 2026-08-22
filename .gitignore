@@ -176,3 +176,4 @@ data/**/*.npz
 data/**/*.index
 data/**/*.cbm
 catboost_info
+pipeline/artifacts/**/*.parquet
