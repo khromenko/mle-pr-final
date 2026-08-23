@@ -1,16 +1,25 @@
 """
-Этап пайплайна - извлечение новой порции первичных данных.
+Этап пайплайна - Stage.EXTRACT - извлечение новой порции первичных данных.
 
 Алгоритм работы:
 - отбор данных 
     - категории 
-        - не меняются 
-    - товары и свойства (продуктовый каталог) 
-        - отбор значений с датой <= "текущей" дате
+        - без изменений (передаются как есть)
+    - товары и свойства
+        - объединяем датасеты свойств
+        - преобразуем дату из типа int в pd.datetime 
+        - фильтруем значения с датой <= "текущей" дате
      события
-        - отбор значений с датой <= "текущей" дате
-- сохранение порции данных в директорию по дате pipeline/artifacts/data/source/v_2015-08-26
+        - преобразуем дату из типа int в pd.datetime 
+        - фильтруем значения с датой <= "текущей" дате
 
+Результирующие файлы:
+- категории
+    - `categories_df` - [новый] датасет категорий
+- свойства объектов
+    - `item_props_df` - [новый] датасет свойства объектов
+- события
+    - `events_df` - [новый] датасет событий
 
 Структура директорий для данных:
 - pipeline
@@ -21,18 +30,15 @@
                     - category_tree.csv
                     - events.csv
                     - item_properties_part1.csv
-                    - item_properties_part2.csv
-                - ??? /v_2015.08.16 - надо ли явно их выделить (пока нет)? - первичные данные, на которых обучена начальная версия модели
+                    - item_properties_part2.csv                
                 - /v_2015.08.26 - хранилище для 1-ого запуска пайплайна дообучения
                 - /v_2015.xx.xx - хранилище для последующих запусков
 """
 from datetime import date
 import pandas as pd
-import os
 
 # local imports
 import utils
-import model_utils
 from pipeline.dags.utils import logging_config, pipeline_utils
 from pipeline.dags.utils.pipeline_utils import Stage, DatasetName
 
@@ -42,7 +48,7 @@ log = logging_config.create_logger(__name__)
 CURRENT_STAGE = Stage.EXTRACT
 
 def step_execute(current_date: date):
-    log.debug(f'------ {CURRENT_STAGE}: start extract data, current_date = {current_date}')
+    log.debug(f'------ {CURRENT_STAGE}: start step execution, current_date = {current_date}')
 
     # convert to pandas date for filtering
     current_date = pd.Timestamp(current_date)
@@ -54,21 +60,24 @@ def step_execute(current_date: date):
 
 def extract_categories(current_date: pd.Timestamp):
     """
-    Согласно предоставленным данным набор категорий статичен.
-    Просто сохраянем актуальную копию/снапшот категорий
+    Выполняются процедуры:
+    - просто сохраянем актуальную копию/снапшот категорий
     """
-    log.debug(f'extract_categories()')
+    log.debug(f'--- extract_categories()')
 
     categories_df = utils.load_categories_dataset_initial()
     
     # сохраняем категории как есть
-    pipeline_utils.data_save_dataset(CURRENT_STAGE, categories_df, DatasetName.CATEGORIES, current_date.date())
+    pipeline_utils.data_save_dataset(CURRENT_STAGE, categories_df, DatasetName.CATEGORY, current_date.date())
 
 def extract_properties(current_date: pd.Timestamp):
     """
-    Объединяем датасеты свойств, преобразуем дату из типа int в pd.datetime и фильтруем по дате
+    Выполняются процедуры:
+    - объединяем датасеты свойств
+    - преобразуем дату из типа int в pd.datetime 
+    - фильтруем по дате
     """
-    log.debug(f'extract_properties()')
+    log.debug(f'--- extract_properties()')
 
     items_props_1_df, items_props_2_df = utils.load_item_parts_datasets_initial()
     
@@ -90,9 +99,12 @@ def extract_properties(current_date: pd.Timestamp):
 
 def extract_events(current_date: pd.Timestamp):
     """
-    Загружаем события, преобразуем дату из типа int в pd.datetime и фильтруем по дате
+    Выполняются процедуры:
+    - загружаем события
+    - преобразуем дату из типа int в pd.datetime 
+    - фильтруем по дате
     """
-    log.debug(f'extract_events()')
+    log.debug(f'--- extract_events()')
     
     events_df = utils.load_events_dataset_initial()
     
@@ -110,4 +122,4 @@ def extract_events(current_date: pd.Timestamp):
     # сохраняем
     log.debug(f'[events_df] max date = {events_df_actual["timestamp"].max()}')
     
-    pipeline_utils.data_save_dataset(CURRENT_STAGE, events_df_actual, DatasetName.EVENTS, current_date.date())
+    pipeline_utils.data_save_dataset(CURRENT_STAGE, events_df_actual, DatasetName.EVENT, current_date.date())

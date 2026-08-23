@@ -284,6 +284,60 @@ def property_values_drop_bad_category(items_props_df: pd.DataFrame, items_catego
 
     return items_props_cleaned_df, items_categories_cleaned, items_bad_category
 
+def property_extract_items_catalog(items_props_df: pd.DataFrame) -> pd.DataFrame :
+    '''
+    Процедура формирования продуктового каталога из первичного датасета свойств объектов на базе анализа признака `available`, как маркера актуальности объекта
+    - берем все товары, которые фигурировали в истории изменения свойств товаров (датасет `items_props_df`) - этот набор формирует начальный каталог в неразобранном виде
+    - добавляем к ним признак `available` в дату, в которую этот признак появился с этим объектом
+    - заполняем пропуски, так как не во все даты устанавливается признак `available`
+    - очищаем пустые значени/дубли, чтобы остались только события смены признака
+
+    Result
+        - датасет продуктового каталога, содержащий историю изменения статуса доступности (признак `available`):
+            - timestamp	- дата изменения статус доступности
+            - itemid 
+            - available - значение признака доступности
+            - last_status - последнее (актуальное) значение признака доступности по данному itemid 
+    '''
+
+    # 1 - соберем все уникальные объекты, которые встречались по датам в виде общей истории
+    items_catalog_raw = (items_props_df
+            .groupby('timestamp')['itemid'].unique()
+            .reset_index()
+            .explode('itemid')
+            .reset_index(drop=True)
+            .sort_values(by=['timestamp', 'itemid'])
+    )
+
+    # 2 - выделим явно историчность признака available из группы свойств
+    items_available = property_extract_item_property(items_props_df, prop='available')
+
+    # 3 - соединим историчность объект и его историю признака available
+    items_catalog_with_status = (items_catalog_raw
+        .join(
+            items_available.set_index(['timestamp', 'itemid']), 
+            on=['timestamp', 'itemid'], 
+            how='left')
+        )
+
+    # 4 - добавим последний (актуальный) статус
+    items_catalog_with_status['last_status'] = items_catalog_with_status.groupby('itemid')['available'].transform('last')
+
+    # 5 - заполним пустые значения 
+    # - до установки первого статуса как 1, так как по-умолчанию считаем объект активным
+    # - для повторных записи протанслируем последний установленный по дате
+
+    # сначала делаем forward fill, чтобы заполнить впереди идущие пустые события последним актуальным
+    items_catalog_with_status['available'] = items_catalog_with_status.groupby('itemid')['available'].transform('ffill')
+
+    # затем заполняем оставшиеся пустые значения вначале как 1 по-умолчанию - это появление объекта до того, как был явно задан его статус
+    items_catalog_with_status['available'] = items_catalog_with_status['available'].fillna(1)
+
+    # 6 - осталось удалить дублирующие записи, которые унаследованы от п.1 и п.3, и оставить только уникальное изменение статуса
+    items_catalog_with_status = items_catalog_with_status.drop_duplicates(subset=['itemid', 'available']).reset_index(drop=True)
+
+    return items_catalog_with_status
+
 def events_add_month_date_features(events_df: pd.DataFrame) -> pd.DataFrame:
     '''
     - Добавляем дату и месяц в качестве признаков (извлекаем из timestamp)

@@ -34,7 +34,7 @@ from datetime import date, datetime, timedelta
 
 # local imports
 from pipeline.dags.utils import logging_config, pipeline_utils
-from pipeline.dags.steps import step_extract_new_data, step_clean_data 
+from pipeline.dags.steps import step_extract_new_data, step_clean_data, step_transform_data
 
 ######## Logging setup
 logging_config.root_config()
@@ -75,7 +75,8 @@ if '__main__' == __name__:
     if current_run_permitted:
         step_extract_new_data.step_execute(current_date)
         step_clean_data.step_execute(current_date)
-        # step_3_transform_data()
+        step_transform_data.step_execute(current_date)
+        
         # step_4_train_test_split()
         # step_5_candidates_generate()
         # step_6_candidates_filter()

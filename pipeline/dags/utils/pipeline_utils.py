@@ -21,15 +21,22 @@ class Stage(Enum):
     '''
     EXTRACT = 'EXTRACT'
     CLEAN = 'CLEAN'
+    TRANSFORM = 'TRANSFORM'
 
 class DatasetName(Enum):
     '''
     Обозначение названий файлов для хранения датасетов
     '''
-    CATEGORIES = 'categories_df'
+    CATEGORY = 'category_df'
+    CATEGORY_LEVEL = 'category_level_df'
+    CATEGORY_LEVEL_OHE = 'category_level_ohe_df'
+    
     ITEM_PROPERTIES = 'item_props_df'
-    ITEM_CATEGORIES = 'items_categories'
-    EVENTS = 'events_df'
+    ITEM_CATEGORY = 'item_category_df'
+    ITEM_CATEGORY_LEVEL = 'item_category_level_df'
+    ITEM_CATALOG = 'item_catalog_df'
+
+    EVENT = 'event_df'
 
 def schedule_get_current_run_date() -> date:
     '''

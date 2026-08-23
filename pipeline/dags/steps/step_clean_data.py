@@ -1,5 +1,5 @@
 """
-Этап пайплайна - очистка первичных данных.
+Этап пайплайна - Stage.CLEAN - очистка первичных данных.
 
 Алгоритм работы:
 - категории 
@@ -13,6 +13,16 @@
     - удаление дублей
     - удаление событий с неверными связями на свойства объектов (битая ссылка)
 
+Результирующие файлы:
+- категории
+    - `categories_df` - [без изменений] датасет категорий
+- свойства объектов
+    - `item_props_df` - [изменен] датасет свойства объектов
+    - `items_categories` - [новый] датасет объектов и их категорией в виде явного признака
+    - `err_item_props_bad_category` - [новый] датасет проблемных свойств объектов, которые имеют ссылку на несуществующую категорию
+- события
+    - `events_df` - [изменен] датасет событий
+
 Структура директорий для данных:
 - pipeline
     - /artifacts - хранения всех артефактов пайплайна
@@ -20,9 +30,8 @@
             - /clean - хранение очищенных данных
                 - /v_2015.08.26 - хранилище для 1-ого запуска пайплайна дообучения
                 - /v_2015.xx.xx - хранилище для последующих запусков
-
-
 """
+
 
 from datetime import date
 import pandas as pd
@@ -36,10 +45,11 @@ from pipeline.dags.utils.pipeline_utils import Stage, DatasetName
 ######## Logging setup
 log = logging_config.create_logger(__name__)
 
+PREV_STAGE = Stage.EXTRACT
 CURRENT_STAGE = Stage.CLEAN
 
 def step_execute(current_date: date):
-    log.debug(f'------ {CURRENT_STAGE}: start clean data, current_date = {current_date}')
+    log.debug(f'------ {CURRENT_STAGE}: start step execution, current_date = {current_date}')
 
     clean_categories(current_date)
     clean_properties(current_date)
@@ -49,10 +59,10 @@ def clean_categories(current_date: date):
     """
     Очистка не требуется - переносим актуальный датасет
     """
-    log.debug(f'clean_categories()')
-    categories_df = pipeline_utils.data_load_dataset(Stage.EXTRACT, DatasetName.CATEGORIES, current_date)
+    log.debug(f'--- clean_categories()')
+    categories_df = pipeline_utils.data_load_dataset(PREV_STAGE, DatasetName.CATEGORY, current_date)
     
-    pipeline_utils.data_save_dataset(CURRENT_STAGE, categories_df, DatasetName.CATEGORIES, current_date)
+    pipeline_utils.data_save_dataset(CURRENT_STAGE, categories_df, DatasetName.CATEGORY, current_date)
 
 def clean_properties(current_date: date):
     """
@@ -62,9 +72,9 @@ def clean_properties(current_date: date):
         - основой датасет по объектам-свойствам 
         - датасет категорий объектов
     """
-    log.debug(f'clean_properties()')
+    log.debug(f'--- clean_properties()')
     
-    items_props_df = pipeline_utils.data_load_dataset(Stage.EXTRACT, DatasetName.ITEM_PROPERTIES, current_date)
+    items_props_df = pipeline_utils.data_load_dataset(PREV_STAGE, DatasetName.ITEM_PROPERTIES, current_date)
 
     log.debug(f'[items_props_df] rows init = {items_props_df.shape[0]:,}')
     
@@ -78,7 +88,7 @@ def clean_properties(current_date: date):
     
     # 2 - очистка несуществующих категорий
     # выделяем объекты и их категории как отдельный датасет
-    categories_df = pipeline_utils.data_load_dataset(CURRENT_STAGE, DatasetName.CATEGORIES, current_date)
+    categories_df = pipeline_utils.data_load_dataset(CURRENT_STAGE, DatasetName.CATEGORY, current_date)
     
     items_categories = utils.property_extract_item_property(items_props_df_cleaned_1, prop='categoryid')
     len_cats_init = items_categories.shape[0]
@@ -97,10 +107,10 @@ def clean_properties(current_date: date):
 
     pipeline_utils._format_info_msg_delta_rows('filter [items categories] - bad category', len_cats_init, len_cats_cleaned)
         
-    pipeline_utils.data_save_dataset(CURRENT_STAGE, items_categories_cleaned_df, DatasetName.ITEM_CATEGORIES, current_date)
+    pipeline_utils.data_save_dataset(CURRENT_STAGE, items_categories_cleaned_df, DatasetName.ITEM_CATEGORY, current_date)
     
     # сохраняем свойства и плохой категорией
-    pipeline_utils.data_save_dataset(CURRENT_STAGE, items_bad_category, 'item_props_bad_category', current_date)
+    pipeline_utils.data_save_dataset(CURRENT_STAGE, items_bad_category, 'err_item_props_bad_category', current_date)
 
 def clean_events(current_date: date):
     """
@@ -108,9 +118,9 @@ def clean_events(current_date: date):
     - удаление дублей
     - удаление событий с неверными связями на свойства объектов (битая ссылка)
     """
-    log.debug(f'clean_events()')
+    log.debug(f'--- clean_events()')
 
-    events_df = pipeline_utils.data_load_dataset(Stage.EXTRACT, DatasetName.EVENTS, current_date)
+    events_df = pipeline_utils.data_load_dataset(PREV_STAGE, DatasetName.EVENT, current_date)
     len_events_init = events_df.shape[0]
 
     log.debug(f'[events_df] rows init = {events_df.shape[0]:,}')
@@ -130,4 +140,4 @@ def clean_events(current_date: date):
     pipeline_utils._format_info_msg_delta_rows('filter [events] - bad item lnk', len_events_cleaned_1, len_events_cleaned_2)
 
     # сохраняем результат
-    pipeline_utils.data_save_dataset(CURRENT_STAGE, events_df_clean_2, DatasetName.EVENTS, current_date)
+    pipeline_utils.data_save_dataset(CURRENT_STAGE, events_df_clean_2, DatasetName.EVENT, current_date)
