@@ -114,17 +114,6 @@ def load_dataset_preprocessing(name: str) -> pd.DataFrame:
     data_path = _get_data_path_preprocessing()
     return pd.read_parquet(f'{data_path}/{name}.parquet')
 
-def categories_convert_to_str_values(categories_df) -> pd.DataFrame:
-    '''
-    - convert int/float values to str values to treat this as a categorical data
-    - empty parents will be converted to None
-    '''
-    categories_df_tf = categories_df.copy()
-    categories_df_tf['parentid'] = categories_df_tf['parentid'].fillna(-1).astype(int)
-    categories_df_tf = categories_df_tf.astype(str)
-    categories_df_tf.loc[categories_df_tf['parentid'] == '-1', 'parentid'] = None
-    return categories_df_tf
-
 def categories_add_tree_structure_features(categories_df) -> pd.DataFrame:
     '''
     Формирует преобразование исходного датасета дерева категорий.
@@ -215,9 +204,18 @@ def category_transform_to_levels_wide_ohe(categories_df: pd.DataFrame) -> pd.Dat
     - result columns would be named as - cat_level{X}_{parent_id}
     '''
 
+    categories_df_tf = categories_df.copy()
+    
     cats_ohe = pd.DataFrame()
     for i in range(1,7):
-        one_hot_level_columns = categories_df[f'cat_level{i}'].str.get_dummies().add_prefix(f'cat_level{i}_')
+        # временно преобразуем в строки для получения dummy-значений
+        level_data = (categories_df[f'cat_level{i}']
+            .fillna(-1)
+            .astype(int)
+            .astype(str)
+            .replace('-1', None))
+
+        one_hot_level_columns = level_data.str.get_dummies().add_prefix(f'cat_level{i}_')
         cats_ohe = pd.concat([cats_ohe, one_hot_level_columns], axis=1)
     
     return pd.concat([categories_df, cats_ohe], axis=1)
@@ -264,9 +262,14 @@ def property_extract_item_property(items_props_df: pd.DataFrame, prop: typing.Li
 
     return items_prop
 
-def property_values_drop_bad_category(items_categories: pd.DataFrame, items_props_df: pd.DataFrame, categories_df: pd.DataFrame) -> pd.DataFrame:
+def property_values_drop_bad_category(items_props_df: pd.DataFrame, items_categories: pd.DataFrame, categories_df: pd.DataFrame) -> tuple[pd.DataFrame, pd.DataFrame, pd.DataFrame]:
     '''
     Удаление тех объектов и их свойств из датасета `items_props_df`, у которых свойство categoryid ссылается на несуществующую категорию в датасете категорий `categories_df`
+
+    return 
+        items_props_cleaned_df - очищенные объекты items_props_df
+        items_categories_cleaned_df - очищенные объекты items_categories
+        items_bad_category - объекты из items_props_df, со ссылкой на несуществующие категории
     '''
 
     # соединяем датасеты объектов с категориями с датасетом категорий - outer, чтобы захватить и не существующие связи
@@ -275,25 +278,11 @@ def property_values_drop_bad_category(items_categories: pd.DataFrame, items_prop
     # объекты с категорией, для которых нет связанных категорий
     items_bad_category = items_categories_joined[items_categories_joined['_merge'] == 'left_only']
 
+    # фильтруем
     items_props_cleaned_df = items_props_df[~items_props_df['itemid'].isin(items_bad_category['itemid'])]
-    return items_props_cleaned_df
-
-def property_item_category_drop_bad_category(items_categories: pd.DataFrame, categories_df: pd.DataFrame) -> pd.DataFrame:
-    '''
-    Удаление тех объектов и их категорий из датасета `items_categories`, у которых свойство categoryid ссылается на несуществующую категорию в датасете категорий `categories_df`
-    - see also
-        - items_categories - сформирована с помощью property_extract_item_category()
-    '''
-
-    # соединяем датасеты объектов с категориями с датасетом категорий - outer, чтобы захватить и не существующие связи
-    items_categories_joined = pd.merge(items_categories, categories_df, how='outer', on='categoryid', indicator=True)
-
-    # объекты с категорией, для которых нет связанных категорий
-    items_bad_category = items_categories_joined[items_categories_joined['_merge'] == 'left_only']
-
     items_categories_cleaned = items_categories[~items_categories['itemid'].isin(items_bad_category['itemid'])]
-    return items_categories_cleaned
 
+    return items_props_cleaned_df, items_categories_cleaned, items_bad_category
 
 def events_add_month_date_features(events_df: pd.DataFrame) -> pd.DataFrame:
     '''

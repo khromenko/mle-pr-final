@@ -1,12 +1,11 @@
 '''
 Этап 6 - Пайплан дообучения модели.
+Все этапы и логика в ручном режиме апробированы на "Этапе 4. Моделирование" (большая часть рутины реализована в `utils.py` и `model_utils.py`)
 
 Выполняет следующий набор шагов:
-- выделение новой порцию исторических данных со сдвигом временного окна
-    - категории (не меняются)
-    - товары и свойства (продуктовый каталог)
-    - события
-- очистка данных
+- EXTRACT - извлечение новой порции исторических данных со сдвигом временного окна
+- CLEAN - очистка данных
+
 - трансформация данных
 - разделение на тренирочовную и тестовую часть
 - формирование кандидатов (ALS, content, popular)
@@ -17,24 +16,25 @@
 - сохранение метаданных (срез данных, модели, параметры, метрики, статус)
 - обновление модели в продакшен
 
-Все этапы и логика в ручном режиме апробированы на "Этапе 4. Моделирование", большая часть рутины вынесена в `utils.py` и `model_utils.py`.
+Структура директорий для данных:
+- pipeline
+    - /artifacts - хранения всех артефактов пайплайна
+        - /data - хранения данных
+            - /source - источники данных
+                - /initial - исходный источник данных - ссылка на data/initial
+                - /v_{current_run_date} - очередной запуск пайплайна - актуальные данные на дату
+            - /clean - очищенные данные
+                - /v_{current_run_date}
+
 
 '''
 import pandas as pd
 import numpy as np
-import matplotlib.pyplot as plt
-import seaborn as sns
 from datetime import date, datetime, timedelta
-# model
-from implicit.als import AlternatingLeastSquares
-from scipy import sparse
-from sklearn.metrics.pairwise import cosine_similarity
-import polars as pl
-from catboost import CatBoostClassifier
 
 # local imports
-from pipeline.dags.utils import logging_config
-from pipeline.dags.steps import step_extract_new_data
+from pipeline.dags.utils import logging_config, pipeline_utils
+from pipeline.dags.steps import step_extract_new_data, step_clean_data 
 
 ######## Logging setup
 logging_config.root_config()
@@ -59,34 +59,12 @@ np.random.seed(RANDOM_STATE)
 
 Если запуск произошел менее чем 10 дней от предыдущей даты, то не запускаем пайплайн
 """
-
 # интервал времени для повторного запуска пайплайна
-pipeline_days_delta = 10
+schedule_pipeline_days_delta = 10
 
-def get_current_run_date() -> date:
-    '''
-    Имитация текущей даты запуска
-    '''
-    return date(2015, 8, 26)
-
-def get_last_run_date() -> date:
-    '''
-    Имитация предыдущей дата выполнения пайплайна
-    '''
-    return date(2015, 8, 16)
-
-def check_next_run_interval(current_date: date, last_run_date: date) -> bool:
-    '''
-    Проверка что прошло достаточно времени, чтобы запустить новый пайплайн обучения
-    '''
-    days_past = current_date - last_run_date
-    log.debug(f'days_past = {days_past}')
-
-    return days_past >= timedelta(days=pipeline_days_delta)
-
-last_run_date = get_last_run_date()
-current_date = get_current_run_date()
-current_run_permitted = check_next_run_interval(current_date, last_run_date)
+last_run_date = pipeline_utils.schedule_get_last_run_date()
+current_date = pipeline_utils.schedule_get_current_run_date()
+current_run_permitted = pipeline_utils.schedule_check_next_run_interval(current_date, last_run_date, schedule_pipeline_days_delta)
 
 ######
 
@@ -96,7 +74,7 @@ if '__main__' == __name__:
 
     if current_run_permitted:
         step_extract_new_data.step_execute(current_date)
-        # step_2_clean_data()
+        step_clean_data.step_execute(current_date)
         # step_3_transform_data()
         # step_4_train_test_split()
         # step_5_candidates_generate()
@@ -109,4 +87,4 @@ if '__main__' == __name__:
         # step_12_ml_model_update()
 
     else:
-        log.info(f'too early run pipeline attempt - less than [{pipeline_days_delta}] days past')
+        log.info(f'too early run pipeline attempt - less than [{schedule_pipeline_days_delta}] days past')

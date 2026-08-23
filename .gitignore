@@ -122,7 +122,7 @@ celerybeat.pid
 *.sage.py
 
 # Environments
-.env
+#.env
 .venv
 env/
 venv/
@@ -177,3 +177,6 @@ data/**/*.index
 data/**/*.cbm
 catboost_info
 pipeline/artifacts/**/*.parquet
+
+# store .env file to get fast app start-up
+#.env 
