@@ -110,6 +110,11 @@ def transform_properties(current_date: date):
 
     # 2 - формируем продуктовый каталог
     items_catalog_df = utils.property_extract_items_catalog(items_props_df)
+    
+    # оставим только действующие объекты
+    items_catalog_df = items_catalog_df[
+        (items_catalog_df['last_status'] == 1) & 
+        (items_catalog_df['available'] == 1)]
 
     # сохраним результаты
     pipeline_utils.data_save_dataset(CURRENT_STAGE, items_props_df, DatasetName.ITEM_PROPERTIES, current_date)

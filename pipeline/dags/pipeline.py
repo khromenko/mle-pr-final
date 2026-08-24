@@ -7,7 +7,7 @@
 - CLEAN - очистка данных
 - TRANSFORM - трансформация данных
 - GENERATE_CANDIDATES_ALS - генерация кандидатов персональных рекомендаций методом коллаборативной фильтрации (ALS модель)
-- фильтрация ALS-кандидатов - продуктовый каталог
+- FILTER_CANDIDATES_ALS - фильтрация ALS-кандидатов, оставляем только актуальные объекты в продуктовом каталоге
 
 - разделение на тренирочовную и тестовую часть
 - формирование кандидатов (ALS, content, popular)
@@ -36,7 +36,7 @@ from datetime import date, datetime, timedelta
 
 # local imports
 from pipeline.dags.utils import logging_config, pipeline_utils
-from pipeline.dags.steps import step_extract_new_data, step_clean_data, step_transform_data, step_generate_candidates_als
+from pipeline.dags.steps import step_extract_new_data, step_clean_data, step_transform_data, step_generate_candidates_als, step_filter_candidates_als
 
 ######## Logging setup
 logging_config.root_config()
@@ -78,11 +78,10 @@ if '__main__' == __name__:
         #step_extract_new_data.step_execute(current_date)
         #step_clean_data.step_execute(current_date)
         #step_transform_data.step_execute(current_date)
-        step_generate_candidates_als.step_execute(current_date)
+        #step_generate_candidates_als.step_execute(current_date)
+        #step_generate_candidates_als.step_execute(current_date)
+        step_filter_candidates_als.step_execute(current_date)
 
-        # step_4_train_test_split()
-        # step_5_candidates_generate()
-        # step_6_candidates_filter()
         # step_7_features_generate()
         # step_8_rank_train()
         # step_9_metrics_collect()

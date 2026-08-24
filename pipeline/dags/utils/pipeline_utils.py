@@ -24,6 +24,7 @@ class Stage(Enum):
     CLEAN = 'CLEAN'
     TRANSFORM = 'TRANSFORM'
     GENERATE_CANDIDATES_ALS = 'GENERATE_CANDIDATES_ALS'
+    FILTER_CANDIDATES_ALS = 'FILTER_CANDIDATES_ALS'
 
 class DatasetName(Enum):
     '''
@@ -41,7 +42,8 @@ class DatasetName(Enum):
     EVENT = 'event_df'
 
     ALS_RECOMMENDATIONS_RAW = 'als_recommendations_raw'
-    
+    ALS_RECOMMENDATIONS = 'als_recommendations'
+
 
 def schedule_get_current_run_date() -> date:
     '''
@@ -112,6 +114,6 @@ def data_load_dataset(stage: Stage, name: Union[DatasetName, str], current_date:
 
 def _format_info_msg_delta_rows(comment, len_original, len_modified):
     '''
-    Информации об изменении размера датасета для логирования
+    Вывод в лог информации об изменении размера датасета для логирования
     '''
     log.debug(f'{comment} = {(len_original - len_modified):,}, ratio =  {100-100*len_modified/len_original:.2f}%')    

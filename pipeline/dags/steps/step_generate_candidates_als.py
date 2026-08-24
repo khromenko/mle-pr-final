@@ -53,7 +53,7 @@ def step_execute(current_date: date):
     
     # формирмируем маппинг индентификаторов пользователей
     user_encoder, user_reverse_encoder = model_utils.make_id_encoders(events_train['userid'])
-    log.debug(f'user mapping size = {len(user_encoder)')    
+    log.debug(f'user mapping size = {len(user_encoder)}')    
 
     # формирмируем маппинг индентификаторов объектов
     item_encoder, item_reverse_encoder = model_utils.make_id_encoders(events_train['itemid'])
