@@ -3,7 +3,7 @@
 
 Алгоритм работы:
 - разделяем данные назад во времени на train/test согласно временному окну:
-    - 90 дней - обучение кандидатов
+    - 90 дней - обучение кандидатов - достаточно, чтобы заново обучить модель (с периодичностью раз в 10 дней)
     - 15 дней на тестирование кандидатов, из них:
         - 10 дней - обучение ранжирования
         - 5 дней - тестировние ранжирования
@@ -74,7 +74,7 @@ def step_execute(current_date: date):
     # обучение модели
     model_als = fit_model(user_items_csr)
     
-    # генерация рекомендаций
+    # генерация рекомендаций (10 мин)
     item_ids_enc, scores_als = generate_recommendations(model_als, user_encoder, user_items_csr)
 
     # преобразование идентификтаторов и формирование датасета
@@ -94,8 +94,7 @@ def split_events(current_date: date, events_df: pd.DataFrame):
     log.debug('split_events()')
 
     # определяем дату разделения и разделяем выборки
-    split_delta = timedelta(days=15) 
-    split_date = current_date - split_delta
+    split_date = pipeline_utils.calc_train_test_split_back_date(current_date)
 
     events_train, events_test = model_utils.event_train_test_split_window(events_df, split_date)
 
@@ -116,10 +115,12 @@ def fit_model(user_items_csr: sparse.csr_matrix) -> AlternatingLeastSquares:
     '''
     log.debug('fit_model()')
 
-    # [TODO] get from repo/metadata
+    # [TODO] get from repo/metadata - гиперпараметры со стадии разработки модели 
+    # - фиксированы - не меняются каждый раз
     model_params = {
-        'factors': 50,
-        'regularization': 5,  
+        'factors': 50,          # default = 100
+        'iterations': 15,       # default = 15
+        'regularization': 5,    # default = 0.01
         'random_state': pipeline_utils.RANDOM_STATE
     }
 

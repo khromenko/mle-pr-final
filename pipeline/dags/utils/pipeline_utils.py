@@ -4,12 +4,13 @@
 import os
 import pandas as pd
 import numpy as np
+from scipy import sparse
 from datetime import date, datetime, timedelta
 from enum import Enum
 from typing import Union
 
 # local imports
-import utils
+import utils, model_utils
 from pipeline.dags.utils import logging_config
 
 log = logging_config.create_logger(__name__)
@@ -25,6 +26,7 @@ class Stage(Enum):
     TRANSFORM = 'TRANSFORM'
     GENERATE_CANDIDATES_ALS = 'GENERATE_CANDIDATES_ALS'
     FILTER_CANDIDATES_ALS = 'FILTER_CANDIDATES_ALS'
+    GENERATE_CANDIDATES_CONTENT_PREPARE = 'GENERATE_CANDIDATES_CONTENT_PREPARE'
 
 class DatasetName(Enum):
     '''
@@ -43,6 +45,8 @@ class DatasetName(Enum):
 
     ALS_RECOMMENDATIONS_RAW = 'als_recommendations_raw'
     ALS_RECOMMENDATIONS = 'als_recommendations'
+
+    USER_CATEGORY_PROFILE = 'user_category_profile_df'
 
 
 def schedule_get_current_run_date() -> date:
@@ -112,8 +116,53 @@ def data_load_dataset(stage: Stage, name: Union[DatasetName, str], current_date:
     
     return df
 
-def _format_info_msg_delta_rows(comment, len_original, len_modified):
+def format_info_msg_delta_rows(comment, len_original, len_modified):
     '''
     Вывод в лог информации об изменении размера датасета для логирования
     '''
     log.debug(f'{comment} = {(len_original - len_modified):,}, ratio =  {100-100*len_modified/len_original:.2f}%')    
+
+def calc_train_test_split_back_date(current_date: date) -> date:
+    '''
+    Возвращает дату разделения на train-test согласно регламенту 
+        - 15 дней назад - начало тестового периода
+        - еще 90 дней назад - начало обучающего периода
+    '''
+    split_delta = timedelta(days=15) 
+    split_date = current_date - split_delta
+    return split_date
+
+def data_save_csr_matrix(stage: Stage, data_matrix_csr: sparse.csr_matrix, name, current_date: date):
+    '''
+    Сохранение файла датасета в локальное хранилище согласно текущей дате.
+    '''
+    path = data_get_current_storage_directory(stage, current_date)
+    sparse.save_npz(f'{path}/{name}.npz', data_matrix_csr)
+
+def data_load_csr_matrix(stage: Stage, name, current_date: date) -> sparse.csr_matrix:
+    '''
+    Загрузка файла датасета из локального хранилища согласно текущей дате.
+    '''
+    path = data_get_current_storage_directory(stage, current_date)
+    data_matrix_csr = sparse.load_npz(f'{path}/{name}.npz').astype('float32')
+
+    return data_matrix_csr
+
+def data_save_id_encoder(stage: Stage, id_encoder: dict, name, current_date: date):
+    '''
+    Сохранение id-кодировщика в виде json-файла в локальное хранилище согласно текущей дате.
+    '''    
+
+    path = data_get_current_storage_directory(stage, current_date)
+    model_utils._dump_json(id_encoder, path, name)
+
+def data_load_id_encoder(stage: Stage, name, current_date: date) -> Tuple(dict, dict):
+    '''
+    Загрузка id-кодировщика из json-файла локального хранилища согласно текущей дате.
+    '''    
+
+    path = data_get_current_storage_directory(stage, current_date)
+    
+    id_encoder, id_reverse_encoder = model_utils._load_json(path, name)    
+    
+    return id_encoder, id_reverse_encoder

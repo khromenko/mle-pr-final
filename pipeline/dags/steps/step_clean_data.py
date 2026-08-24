@@ -84,7 +84,7 @@ def clean_properties(current_date: date):
     items_props_df_cleaned_1 = utils.property_values_drop_duplicates(items_props_df)
 
     len_items_1_cleaned = items_props_df_cleaned_1.shape[0]
-    pipeline_utils._format_info_msg_delta_rows('filter [items properties] - duplicates', len_items_init, len_items_1_cleaned)
+    pipeline_utils.format_info_msg_delta_rows('filter [items properties] - duplicates', len_items_init, len_items_1_cleaned)
     
     # 2 - очистка несуществующих категорий
     # выделяем объекты и их категории как отдельный датасет
@@ -98,14 +98,14 @@ def clean_properties(current_date: date):
 
     # сохраняем результат по свойствам
     len_items_2_cleaned = items_props_cleaned_df_2.shape[0]
-    pipeline_utils._format_info_msg_delta_rows('filter [items properties] - bad category', len_items_1_cleaned, len_items_2_cleaned)
+    pipeline_utils.format_info_msg_delta_rows('filter [items properties] - bad category', len_items_1_cleaned, len_items_2_cleaned)
     
     pipeline_utils.data_save_dataset(CURRENT_STAGE, items_props_cleaned_df_2, DatasetName.ITEM_PROPERTIES, current_date)
 
     # сохраняем результат по категориям
     len_cats_cleaned = items_categories_cleaned_df.shape[0]
 
-    pipeline_utils._format_info_msg_delta_rows('filter [items categories] - bad category', len_cats_init, len_cats_cleaned)
+    pipeline_utils.format_info_msg_delta_rows('filter [items categories] - bad category', len_cats_init, len_cats_cleaned)
         
     pipeline_utils.data_save_dataset(CURRENT_STAGE, items_categories_cleaned_df, DatasetName.ITEM_CATEGORY, current_date)
     
@@ -129,7 +129,7 @@ def clean_events(current_date: date):
     events_df_clean_1 = utils.events_remove_duplicates(events_df)
     len_events_cleaned_1 = events_df_clean_1.shape[0]
 
-    pipeline_utils._format_info_msg_delta_rows('filter [events] - duplicates', len_events_init, len_events_cleaned_1)
+    pipeline_utils.format_info_msg_delta_rows('filter [events] - duplicates', len_events_init, len_events_cleaned_1)
 
     # 2 - удаление событий с неверными связями на свойства объектов (битая ссылка)
     items_props_df = pipeline_utils.data_load_dataset(CURRENT_STAGE, DatasetName.ITEM_PROPERTIES, current_date)
@@ -137,7 +137,7 @@ def clean_events(current_date: date):
 
     len_events_cleaned_2 = events_df_clean_2.shape[0]
 
-    pipeline_utils._format_info_msg_delta_rows('filter [events] - bad item lnk', len_events_cleaned_1, len_events_cleaned_2)
+    pipeline_utils.format_info_msg_delta_rows('filter [events] - bad item lnk', len_events_cleaned_1, len_events_cleaned_2)
 
     # сохраняем результат
     pipeline_utils.data_save_dataset(CURRENT_STAGE, events_df_clean_2, DatasetName.EVENT, current_date)

@@ -5,13 +5,14 @@
 Выполняет следующий набор шагов:
 - EXTRACT - извлечение новой порции исторических данных со сдвигом временного окна
 - CLEAN - очистка данных
-- TRANSFORM - трансформация данных
-- GENERATE_CANDIDATES_ALS - генерация кандидатов персональных рекомендаций методом коллаборативной фильтрации (ALS модель)
+- TRANSFORM - трансформация данных для подготовки модели
+- GENERATE_CANDIDATES_ALS - генерация кандидатов рекомендаций методом коллаборативной фильтрации (модель ALS)
 - FILTER_CANDIDATES_ALS - фильтрация ALS-кандидатов, оставляем только актуальные объекты в продуктовом каталоге
+- GENERATE_CANDIDATES_CONTENT_PREPARE - подготовка данных для генерации кандидатов контентных рекомендаций на основе профиля пользователя 
 
-- разделение на тренирочовную и тестовую часть
 - формирование кандидатов (ALS, content, popular)
 - фильтрация кандидатов
+
 - подготовка признаков для ранжирования
 - обучение модели ранжирования
 - валидация метрик
@@ -27,6 +28,10 @@
                 - /v_{current_run_date} - очередной запуск пайплайна - актуальные данные на дату
             - /clean - очищенные данные
                 - /v_{current_run_date}
+            - /transform - трансформированные данные для модели
+                - /v_{current_run_date}
+            - /generate_als - коллаборативные персональные рекомендации ALS
+                - /v_{current_run_date}
 
 
 '''
@@ -36,7 +41,7 @@ from datetime import date, datetime, timedelta
 
 # local imports
 from pipeline.dags.utils import logging_config, pipeline_utils
-from pipeline.dags.steps import step_extract_new_data, step_clean_data, step_transform_data, step_generate_candidates_als, step_filter_candidates_als
+from pipeline.dags.steps import step_extract_new_data, step_clean_data, step_generate_candidates_content_prepare, step_transform_data, step_generate_candidates_als, step_filter_candidates_als
 
 ######## Logging setup
 logging_config.root_config()
@@ -79,8 +84,8 @@ if '__main__' == __name__:
         #step_clean_data.step_execute(current_date)
         #step_transform_data.step_execute(current_date)
         #step_generate_candidates_als.step_execute(current_date)
-        #step_generate_candidates_als.step_execute(current_date)
-        step_filter_candidates_als.step_execute(current_date)
+        #step_filter_candidates_als.step_execute(current_date)
+        step_generate_candidates_content_prepare.step_execute(current_date)
 
         # step_7_features_generate()
         # step_8_rank_train()

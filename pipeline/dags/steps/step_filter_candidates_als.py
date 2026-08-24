@@ -54,7 +54,7 @@ def step_execute(current_date: date):
     als_recommendations_available = als_recommendations_raw[als_recommendations_raw['itemid'].isin(items_catalog['itemid'])]
 
     len_recs_filtered = als_recommendations_available.shape[0]
-    pipeline_utils._format_info_msg_delta_rows('filter [als recommendations] - available item catalog', len_recs_init, len_recs_filtered)
+    pipeline_utils.format_info_msg_delta_rows('filter [als recommendations] - available item catalog', len_recs_init, len_recs_filtered)
 
     # сохраняем  результат
     pipeline_utils.data_save_dataset(CURRENT_STAGE, als_recommendations_available, DatasetName.ALS_RECOMMENDATIONS, current_date)
