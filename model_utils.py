@@ -396,6 +396,8 @@ def calc_metrics_confusion_matrix(events_rank_test: pd.DataFrame, recommendation
             - fp - false positive (item is in recommendations but no in events)
             - fn - false negatinve (item is in events but no in recommendations)
     '''
+    print(f'recommendations columns = {recommendations.columns}')
+
 
     # gt - "позитивные" объекты - явное наличие объекта в истории взаимодействия
     
@@ -410,6 +412,14 @@ def calc_metrics_confusion_matrix(events_rank_test: pd.DataFrame, recommendation
         on=['userid', 'itemid'],
         how='outer'
     )
+
+    # удаляем дубли, так как события могли встречаться несколько раз
+    print(f'remove duplicates by [userid, itemid] = {cm[cm.duplicated(subset=["userid", "itemid"])]["score"].count()}')
+
+    cm = cm.drop_duplicates(subset=["userid", "itemid"])
+
+    # order is broken after 'outer' join - restore sort order by model score
+    cm = cm.sort_values('score', ascending=False)
 
     # заполним пустоты, что равнозначно отрицательному значению - т.к. не попал в merge
     cm['gt'] = cm['gt'].fillna(0).astype(bool)
@@ -502,6 +512,7 @@ def calc_metric_ndcg_per_user(ratings: pd.Series, scores: pd.Series, top_k):
         return np.nan
 
     ndcg = ndcg_score([ratings], [scores], k=top_k)
+    
     return ndcg
 
 def calc_metrics_ndcg(confusion_matrix: pd.DataFrame, top_k = 10) -> float:
@@ -511,7 +522,7 @@ def calc_metrics_ndcg(confusion_matrix: pd.DataFrame, top_k = 10) -> float:
     Result is a mean() over all users.
     
     Args
-        - `confusion_matrix`- must contain 
+        - `confusion_matrix` - must contain 
             - `y_true` in the `gt` column
             - `score` from prediction model (probability)            
             - userid for aggregating
@@ -556,12 +567,8 @@ def gather_metrics_for_recomendations(events_test: pd.DataFrame, events_train: p
     # оставляем только тех пользователей рекомендаций, для которых есть тестовые события 
     recommendations = recommendations_src[recommendations_src['userid'].isin(events_rank_test['userid'])]
     
-    # установка индексов заранее позволяет чуть оптимизировать память при вычислениях
-    if recommendations.index.names != ['userid', 'itemid']:
-        # cast types to 'int32' (from 'int64') to shrink memory usage    
-        recommendations = recommendations.astype({'userid': 'int32', 'itemid': 'int32', 'score': 'float32'})
-        recommendations = recommendations[['userid', 'itemid', 'score']].set_index(['userid', 'itemid'])
-    
+    # приводим типы
+    recommendations = recommendations.astype({'userid': 'int32', 'itemid': 'int32', 'score': 'float32'})
     events_rank_test = events_rank_test.astype({'userid': 'int32', 'itemid': 'int32'})
 
     print('calculate confusion matrix ..')
