@@ -5,8 +5,10 @@
 Выполняет следующий набор шагов:
 - EXTRACT - извлечение новой порции исторических данных со сдвигом временного окна
 - CLEAN - очистка данных
+- TRANSFORM - трансформация данных
+- GENERATE_CANDIDATES_ALS - генерация кандидатов персональных рекомендаций методом коллаборативной фильтрации (ALS модель)
+- фильтрация ALS-кандидатов - продуктовый каталог
 
-- трансформация данных
 - разделение на тренирочовную и тестовую часть
 - формирование кандидатов (ALS, content, popular)
 - фильтрация кандидатов
@@ -34,7 +36,7 @@ from datetime import date, datetime, timedelta
 
 # local imports
 from pipeline.dags.utils import logging_config, pipeline_utils
-from pipeline.dags.steps import step_extract_new_data, step_clean_data, step_transform_data
+from pipeline.dags.steps import step_extract_new_data, step_clean_data, step_transform_data, step_generate_candidates_als
 
 ######## Logging setup
 logging_config.root_config()
@@ -73,10 +75,11 @@ if '__main__' == __name__:
     log.debug(f'current_date = {current_date}, last_run_date = {last_run_date}, current_run_permitted = {current_run_permitted}')
 
     if current_run_permitted:
-        step_extract_new_data.step_execute(current_date)
-        step_clean_data.step_execute(current_date)
-        step_transform_data.step_execute(current_date)
-        
+        #step_extract_new_data.step_execute(current_date)
+        #step_clean_data.step_execute(current_date)
+        #step_transform_data.step_execute(current_date)
+        step_generate_candidates_als.step_execute(current_date)
+
         # step_4_train_test_split()
         # step_5_candidates_generate()
         # step_6_candidates_filter()

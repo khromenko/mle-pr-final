@@ -15,6 +15,7 @@ from pipeline.dags.utils import logging_config
 log = logging_config.create_logger(__name__)
 
 ######## Common contstants 
+RANDOM_STATE = 19
 class Stage(Enum):
     '''
     Обозначение этапа пайплайна
@@ -22,6 +23,7 @@ class Stage(Enum):
     EXTRACT = 'EXTRACT'
     CLEAN = 'CLEAN'
     TRANSFORM = 'TRANSFORM'
+    GENERATE_CANDIDATES_ALS = 'GENERATE_CANDIDATES_ALS'
 
 class DatasetName(Enum):
     '''
@@ -37,6 +39,9 @@ class DatasetName(Enum):
     ITEM_CATALOG = 'item_catalog_df'
 
     EVENT = 'event_df'
+
+    ALS_RECOMMENDATIONS_RAW = 'als_recommendations_raw'
+    
 
 def schedule_get_current_run_date() -> date:
     '''

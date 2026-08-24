@@ -189,8 +189,6 @@ def make_id_encoders(ids: pd.Series) -> tuple[dict, list]:
     # reverse mapping take id by it's index number
     reverse_mapping = {idx: id for id, idx in mapping.items()}
 
-    print(f'mapping created - size = {len(mapping)}')
-
     return mapping, reverse_mapping
 
 def make_category_name_encoders(cat_names: list[str]) -> tuple[dict, list]:
