@@ -386,7 +386,7 @@ def calc_metrics_confusion_matrix(events_rank_test: pd.DataFrame, recommendation
 
     Args
         - events_rank_test - real events for `userid` and `itemid` (and their implicit `score` means "1")
-        - recommendations - recommendations for `userid` and top_k (max 100) `itemid` with `score` as a probability to be seen in a real events
+        - recommendations - recommendations for `userid` and top_k (max 100) `itemid` with `score` as a probability analog of user-item interaction
     
     Result 
         - gt - ground truth (item is in events)
@@ -410,7 +410,6 @@ def calc_metrics_confusion_matrix(events_rank_test: pd.DataFrame, recommendation
         on=['userid', 'itemid'],
         how='outer'
     )
-    print('merge done')
 
     # заполним пустоты, что равнозначно отрицательному значению - т.к. не попал в merge
     cm['gt'] = cm['gt'].fillna(0).astype(bool)
@@ -554,13 +553,14 @@ def gather_metrics_for_recomendations(events_test: pd.DataFrame, events_train: p
     # отбираем только пользователей и объекты на тестовом датасете, которые существуют в обучающем датасете
     events_rank_test = get_common_user_items_dataset(events_test, events_train)
 
-    recommendations = recommendations_src
+    # оставляем только тех пользователей рекомендаций, для которых есть тестовые события 
+    recommendations = recommendations_src[recommendations_src['userid'].isin(events_rank_test['userid'])]
     
-    # установка индексов заранее позволяет чуть оптимизировать память при вычислениях (и сберечь notebook от падения, более 18Gb пытается выделить)
-    if recommendations_src.index.names != ['userid', 'itemid']:
+    # установка индексов заранее позволяет чуть оптимизировать память при вычислениях
+    if recommendations.index.names != ['userid', 'itemid']:
         # cast types to 'int32' (from 'int64') to shrink memory usage    
-        recommendations = recommendations_src.astype({'userid': 'int32', 'itemid': 'int32', 'score': 'float32'})
-        recommendations = recommendations_src[['userid', 'itemid', 'score']].set_index(['userid', 'itemid'])
+        recommendations = recommendations.astype({'userid': 'int32', 'itemid': 'int32', 'score': 'float32'})
+        recommendations = recommendations[['userid', 'itemid', 'score']].set_index(['userid', 'itemid'])
     
     events_rank_test = events_rank_test.astype({'userid': 'int32', 'itemid': 'int32'})
 
