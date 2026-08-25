@@ -47,12 +47,8 @@ def step_execute(current_date: date):
     len_recs_init = als_recommendations_raw.shape[0]    
     log.debug(f'[als_recommendations_raw] rows init = {len_recs_init:,}')
 
-    # загружаем актуальный продуктовый каталог
-    items_catalog = pipeline_utils.data_load_dataset(Stage.TRANSFORM, DatasetName.ITEM_CATALOG, current_date)
-    log.debug(f'[items_catalog] = {items_catalog.shape[0]:,}')
-
-    # фильтруем, чтобы оставить только доступные товары
-    als_recommendations_available = als_recommendations_raw[als_recommendations_raw['itemid'].isin(items_catalog['itemid'])]
+    # фильтруем
+    als_recommendations_available = pipeline_utils.filter_dataset_by_actual_catalog(current_date, als_recommendations_raw)
 
     len_recs_filtered = als_recommendations_available.shape[0]
     pipeline_utils.format_info_msg_delta_rows('filter [als recommendations] - available item catalog', len_recs_init, len_recs_filtered)

@@ -49,6 +49,7 @@ from pipeline.dags.steps import (
     step_transform_data, 
     step_generate_candidates_als, 
     step_filter_candidates_als,
+    step_generate_similar_als,
     step_generate_candidates_content_prepare, 
     step_generate_candidates_content_execute,
     step_generate_candidates_top_popular,
@@ -97,12 +98,13 @@ if '__main__' == __name__:
         #step_transform_data.step_execute(current_date)
         #step_generate_candidates_als.step_execute(current_date)
         #step_filter_candidates_als.step_execute(current_date)
+        step_generate_similar_als.step_execute(current_date)
+
         #step_generate_candidates_content_prepare.step_execute(current_date)
         #step_generate_candidates_content_execute.step_execute(current_date)
         #step_generate_candidates_top_popular.step_execute(current_date)
-        step_generate_rank_features.step_execute(current_date)
+        #step_generate_rank_features.step_execute(current_date)
 
-        # step_7_features_generate()
         # step_8_rank_train()
         # step_9_metrics_collect()
         # step_10_metrics_validate()

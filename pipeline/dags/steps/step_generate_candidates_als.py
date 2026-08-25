@@ -8,11 +8,13 @@
         - 10 дней - обучение ранжирования
         - 5 дней - тестировние ранжирования
 - обучаем модель implicit ALS
-- генерируем рекомендации для всех пользователей train-сета (работает 10 мин)
+- генерируем рекомендации для всех пользователей train-сета (работает 5 мин)
 - сохраняем датасет с полученными рекомендациями
 
 Результирующие файлы:
 - als_recommendations_raw - [новый] сгенерированные кандидаты (без фильтрации)
+- model_als - [новый] бинарный файл обученной модели (без матрицы user-2-items)
+- item_encoder - [новый] маппинг itemid для user-2-items матрицы (json)
 
 Структура директорий для данных:
 - pipeline
@@ -75,7 +77,7 @@ def step_execute(current_date: date):
     # обучение модели
     model_als = fit_model(user_items_csr)
     
-    # генерация рекомендаций (10 мин)
+    # генерация рекомендаций (5 мин)
     item_ids_enc, scores_als = generate_recommendations(model_als, user_encoder, user_items_csr)
 
     # преобразование идентификтаторов и формирование датасета
@@ -83,8 +85,10 @@ def step_execute(current_date: date):
     log.debug(f'als_recommendations shape = {als_recommendations.shape}')
     log.debug(f'als_recommendations tail(5): \n {als_recommendations.tail(5)}')
     
-    # сохраним первичный результат
+    # сохраним результат
     pipeline_utils.data_save_dataset(CURRENT_STAGE, als_recommendations, DatasetName.ALS_RECOMMENDATIONS_RAW, current_date)
+    pipeline_utils.data_save_id_encoder(CURRENT_STAGE, item_encoder, 'item_encoder', current_date)
+    pipeline_utils.model_save_als(CURRENT_STAGE, model_als, current_date)
     
     
 def fit_model(user_items_csr: sparse.csr_matrix) -> AlternatingLeastSquares:
@@ -115,7 +119,7 @@ def fit_model(user_items_csr: sparse.csr_matrix) -> AlternatingLeastSquares:
 
 def generate_recommendations(model_als: AlternatingLeastSquares, user_encoder: dict, user_items_csr: sparse.csr_matrix) -> Tuple[list, list]:
     '''
-    Генерация рекомендаций на обученной модели
+    Генерация рекомендаций на обученной модели (работает 5 минут)
     '''
     log.debug('generate_recommendations()')
 
@@ -125,7 +129,7 @@ def generate_recommendations(model_als: AlternatingLeastSquares, user_encoder: d
 
 def make_recommendations_dataset(user_encoder: dict, user_reverse_encoder: dict, item_ids_enc: list, item_reverse_encoder: list, scores_als: list):
     '''
-    Раскодирование идентификаторов и сборка датасета результата генерации рекомендаций
+    Раскодирование идентификаторов и сборка датасета результата генерации рекомендаций (работает 3.5 мин)
     '''
     log.debug('make_recommendations_dataset()')
     
