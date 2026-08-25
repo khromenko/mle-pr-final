@@ -3,6 +3,7 @@
 '''
 import os
 import pandas as pd
+import polars as pl
 import numpy as np
 from scipy import sparse
 from datetime import date, datetime, timedelta
@@ -29,6 +30,7 @@ class Stage(Enum):
     GENERATE_CANDIDATES_CONTENT_PREPARE = 'GENERATE_CANDIDATES_CONTENT_PREPARE'
     GENERATE_CANDIDATES_CONTENT_EXECUTE = 'GENERATE_CANDIDATES_CONTENT_EXECUTE'
     GENERATE_CANDIDATES_TOP_100_POPULAR = 'GENERATE_CANDIDATES_TOP_100_POPULAR'
+    GENERATE_RANK_FEATURES = 'GENERATE_RANK_FEATURES'
 
 class DatasetName(Enum):
     '''
@@ -53,6 +55,7 @@ class DatasetName(Enum):
 
     TOP_100_POPULAR_RECOMMENDATIONS = 'top_100_popular_recommendations'
 
+    FEATURES_FOR_RANK = 'features_for_rank'
 
 def schedule_get_current_run_date() -> date:
     '''
@@ -97,12 +100,12 @@ def data_save_dataset(stage: Stage, df: pd.DataFrame, name: Union[DatasetName, s
     # опеределяем директорию хранилище под данный запуск
     path = data_get_current_storage_directory(stage, current_date)
 
-    # сохраняем в parquet локально
     if isinstance(name, DatasetName):
         name = name.value
 
     log.debug(f'[{name}] rows save = {df.shape[0]:,}')
 
+    # сохраняем в parquet локально
     df.to_parquet(f'{path}/{name}.parquet')
 
 def data_load_dataset(stage: Stage, name: Union[DatasetName, str], current_date: date) -> pd.DataFrame:
@@ -115,14 +118,47 @@ def data_load_dataset(stage: Stage, name: Union[DatasetName, str], current_date:
     # опеределяем директорию хранилище под данный запуск
     path = data_get_current_storage_directory(stage, current_date)
 
-    # загружаем датасет из файла
     if isinstance(name, DatasetName):
         name = name.value
+    
+    # загружаем датасет из файла
     df = pd.read_parquet(f'{path}/{name}.parquet')    
     
-    log.debug(f'{name} rows loaded = {df.shape[0]:,}')
+    log.debug(f'[{name}] rows loaded = {df.shape[0]:,}')
 
     return df
+    
+def data_save_pl_dataset(stage: Stage, lf: pl.LazyFrame, name: Union[DatasetName, str], current_date: date):
+    '''
+    Сохранение файла polars датасета в локальное хранилище согласно текущей дате.
+    '''
+    log.debug(f'[{name}] loading ..')
+
+    # опеределяем директорию хранилище под данный запуск
+    path = data_get_current_storage_directory(stage, current_date)
+
+    if isinstance(name, DatasetName):
+        name = name.value
+
+    log.debug(f'[{name}] rows save = {lf.select(pl.len()).collect().item():,}')
+
+    lf.sink_parquet(f'{path}/{name}.parquet')
+
+def load_pl_dataset_model(stage: Stage, name: Union[DatasetName, str], current_date: date) -> pl.LazyFrame:
+    '''
+    Загрузка polars lazy датасета из локального хранилища согласно текущей дате.
+    '''
+    # опеределяем директорию хранилище под данный запуск
+    path = data_get_current_storage_directory(stage, current_date)
+
+    if isinstance(name, DatasetName):
+        name = name.value
+
+    lf = pl.scan_parquet(f'{path}/{name}.parquet')
+
+    log.debug(f'[{name}] rows lazy loaded = {lf.select(pl.len()).collect().item():,}')
+
+    return lf
 
 def format_info_msg_delta_rows(comment, len_original, len_modified):
     '''
@@ -215,3 +251,41 @@ def data_load_id_encoder(stage: Stage, name, current_date: date) -> Tuple[dict, 
     log.debug(f'[{name}] rows loaded = {len(id_encoder):,}')
 
     return id_encoder, id_reverse_encoder
+
+def get_item_category_df(current_date: date, only_item_available = False) -> pd.DataFrame:
+    '''
+    Формирует датасет с актуальной категорией объектов с учетом значения на дату разделения:
+    - загрузка подготовленного датасета категорий объектов с этапа `Stage.TRANSFORM`
+    - отсечение значений в соответсвии с датой разделения train-test (вычисляется по `current_date`)
+    - исключение всех исторических значений, чтобы остались только актуальные значения
+    
+    Если `only_item_available == True`, то дополнительно фильтруются только актуальные объекты по каталогу
+    '''
+    log.debug('get_item_category_df()')
+
+    item_category_df = data_load_dataset(Stage.TRANSFORM, DatasetName.ITEM_CATEGORY, current_date)
+    split_date = calc_train_test_split_back_date(current_date)
+
+    item_category_df = item_category_df[item_category_df['timestamp'] < pd.to_datetime(split_date)] 
+    log.debug(f'[item_category_df] - split date ({split_date}) - rows = {item_category_df.shape[0]:,}')
+
+    # 2 - оставим только последние актуальные значения категории
+    item_category_df = (item_category_df
+        .sort_values(by=['itemid', 'timestamp'], ascending=(True, True)) 
+        .groupby(by=['itemid']) 
+        .tail(1) # берем последнее значение
+        .reset_index() 
+        [['itemid', 'categoryid']]
+    )
+    log.debug(f'[item_category_df] - actual category - rows = {item_category_df.shape[0]:,}')
+
+    if only_item_available:
+        # загрузим актуальный каталог
+        item_catalog = data_load_dataset(Stage.TRANSFORM, DatasetName.ITEM_CATALOG, current_date)
+
+        # фильтруем только актуальными объектами
+        item_category_df = item_category_df[item_category_df['itemid'].isin(item_catalog['itemid'])]
+
+    log.debug(f'[item_category_df] - available items - rows = {item_category_df.shape[0]:,}')
+
+    return item_category_df

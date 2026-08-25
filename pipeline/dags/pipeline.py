@@ -51,7 +51,8 @@ from pipeline.dags.steps import (
     step_filter_candidates_als,
     step_generate_candidates_content_prepare, 
     step_generate_candidates_content_execute,
-    step_generate_candidates_top_popular
+    step_generate_candidates_top_popular,
+    step_generate_rank_features
 )
 
 ######## Logging setup
@@ -98,7 +99,8 @@ if '__main__' == __name__:
         #step_filter_candidates_als.step_execute(current_date)
         #step_generate_candidates_content_prepare.step_execute(current_date)
         #step_generate_candidates_content_execute.step_execute(current_date)
-        step_generate_candidates_top_popular.step_execute(current_date)
+        #step_generate_candidates_top_popular.step_execute(current_date)
+        step_generate_rank_features.step_execute(current_date)
 
         # step_7_features_generate()
         # step_8_rank_train()

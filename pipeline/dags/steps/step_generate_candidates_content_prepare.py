@@ -50,7 +50,7 @@ CURRENT_STAGE = Stage.GENERATE_CANDIDATES_CONTENT_PREPARE
 def step_execute(current_date: date):
     log.debug(f'------ {CURRENT_STAGE}: start step execution, current_date = {current_date}')
 
-    # 1 - формируем профиль пользователя по категориям согласно его истории взаимодействия с объектами (время 5-6 мин)
+    # 1 - формируем профиль пользователя по категориям согласно его истории взаимодействия с объектами
     user_profile_df, user_profile_itemid_encoder = make_user_category_profile(current_date)
     
     # 2 - формируем матрицу разложения объектов по категориям с фильтрацией только доступных объектов из каталога
@@ -79,7 +79,7 @@ def make_user_category_profile(current_date: date) -> Tuple[pd.DataFrame, dict]:
 
     # 1 - формируем матрицу разложения объектов по категориям (по всем объектам, включая неактуальные)
     # загрузим категории объектов
-    items_category_df = get_item_category_df(current_date)
+    items_category_df = pipeline_utils.get_item_category_df(current_date)
     items2category_csr, itemid_encoder = make_items2category_csr_matrix(current_date, items_category_df)
     
     # 2 - формируем матрицу рейтингов объектов по истории пользователей
@@ -155,34 +155,6 @@ def make_items2category_csr_matrix(current_date: date, items_category: pd.DataFr
     return items2category_csr, itemid_encoder
 
 
-def get_item_category_df(current_date: date) -> pd.DataFrame:
-    '''
-    Выполняет операции для подготовки датасета категорий объектов:
-    - загрузка подготовленного датасета категорий объектов
-    - отсечение значений в соответсвии с датой разделения train-test
-    - исключение всех исторических значений, чтобы остались только актуальные значения
-    
-    '''
-    log.debug('get_item_category_df()')
-
-    item_category_df = pipeline_utils.data_load_dataset(Stage.TRANSFORM, DatasetName.ITEM_CATEGORY, current_date)
-    split_date = pipeline_utils.calc_train_test_split_back_date(current_date)
-
-    item_category_df = item_category_df[item_category_df['timestamp'] < pd.to_datetime(split_date)] 
-    log.debug(f'item_category_df on split date ({split_date}) size = {item_category_df.shape[0]:,}')
-
-    # 2 - оставим только последние актуальные значения категории
-    item_category_df = (item_category_df
-        .sort_values(by=['itemid', 'timestamp'], ascending=(True, True)) 
-        .groupby(by=['itemid']) 
-        .tail(1) # берем последнее значение
-        .reset_index() 
-        [['itemid', 'categoryid']]
-    )
-    log.debug(f'item_category_df for actual category size = {item_category_df.shape[0]:,}')
-
-    return item_category_df
-
 def make_items2category_available_items(current_date: date) -> Tuple[sparse.csr_matrix, dict]:
     ''' 
     Формирование векторов разложения объектов по категориям и фильтрация только доступными объектами из каталога
@@ -193,15 +165,9 @@ def make_items2category_available_items(current_date: date) -> Tuple[sparse.csr_
     '''
     log.debug('make_items2category_available_items()')
 
-    # загрузим актуальный каталог
-    item_catalog = pipeline_utils.data_load_dataset(Stage.TRANSFORM, DatasetName.ITEM_CATALOG, current_date)
-    
     # подготовим актуальные категории объектов
-    item_category = get_item_category_df(current_date)
+    item_category_available = pipeline_utils.get_item_category_df(current_date, only_item_available=True)
     
-    # фильтруем только актуальными объектами
-    item_category_available = item_category[item_category['itemid'].isin(set(item_catalog['itemid'])) ]
-
     # создаем матрицу items2category_available_csr на доступных объектах
     items2category_available_csr, itemid_encoder = make_items2category_csr_matrix(current_date, item_category_available)
 
