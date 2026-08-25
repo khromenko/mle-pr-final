@@ -1,5 +1,5 @@
 '''
-Этап 6 - Пайплан дообучения модели.
+Этап 6 проекта - Пайплан дообучения модели.
 Все этапы и логика в ручном режиме апробированы на "Этапе 4. Моделирование" (большая часть рутины реализована в `utils.py` и `model_utils.py`)
 
 Выполняет следующий набор шагов:
@@ -9,6 +9,7 @@
 - GENERATE_CANDIDATES_ALS - генерация кандидатов рекомендаций методом коллаборативной фильтрации (модель ALS)
 - FILTER_CANDIDATES_ALS - фильтрация ALS-кандидатов, оставляем только актуальные объекты в продуктовом каталоге
 - GENERATE_CANDIDATES_CONTENT_PREPARE - подготовка данных для генерации кандидатов контентных рекомендаций на основе профиля пользователя 
+- GENERATE_CANDIDATES_CONTENT_EXECUTE - расчет рекомендаций для пользователей на основе близости профиля пользователя и актуальных векторов объектов
 
 - формирование кандидатов (ALS, content, popular)
 - фильтрация кандидатов
@@ -41,7 +42,15 @@ from datetime import date, datetime, timedelta
 
 # local imports
 from pipeline.dags.utils import logging_config, pipeline_utils
-from pipeline.dags.steps import step_extract_new_data, step_clean_data, step_generate_candidates_content_prepare, step_transform_data, step_generate_candidates_als, step_filter_candidates_als
+from pipeline.dags.steps import (
+    step_extract_new_data, 
+    step_clean_data, 
+    step_transform_data, 
+    step_generate_candidates_als, 
+    step_filter_candidates_als,
+    step_generate_candidates_content_prepare, 
+    step_generate_candidates_content_execute
+)
 
 ######## Logging setup
 logging_config.root_config()
@@ -85,7 +94,8 @@ if '__main__' == __name__:
         #step_transform_data.step_execute(current_date)
         #step_generate_candidates_als.step_execute(current_date)
         #step_filter_candidates_als.step_execute(current_date)
-        step_generate_candidates_content_prepare.step_execute(current_date)
+        #step_generate_candidates_content_prepare.step_execute(current_date)
+        step_generate_candidates_content_execute.step_execute(current_date)
 
         # step_7_features_generate()
         # step_8_rank_train()

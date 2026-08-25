@@ -27,6 +27,7 @@ class Stage(Enum):
     GENERATE_CANDIDATES_ALS = 'GENERATE_CANDIDATES_ALS'
     FILTER_CANDIDATES_ALS = 'FILTER_CANDIDATES_ALS'
     GENERATE_CANDIDATES_CONTENT_PREPARE = 'GENERATE_CANDIDATES_CONTENT_PREPARE'
+    GENERATE_CANDIDATES_CONTENT_EXECUTE = 'GENERATE_CANDIDATES_CONTENT_EXECUTE'
 
 class DatasetName(Enum):
     '''
@@ -47,6 +48,8 @@ class DatasetName(Enum):
     ALS_RECOMMENDATIONS = 'als_recommendations'
 
     USER_CATEGORY_PROFILE = 'user_category_profile_df'
+    
+    CONTENT_RECOMMENDATIONS = 'content_recommendations'
 
 
 def schedule_get_current_run_date() -> date:
@@ -105,8 +108,8 @@ def data_load_dataset(stage: Stage, name: Union[DatasetName, str], current_date:
     Загрузка файла датасета из локального хранилища согласно текущей дате.
     Правила расположения и именования описаны в step_extract_new_data.
     '''
-    log.debug(f'data_load_dataset() name = {name}')
-
+    log.debug(f'{name} loading ..')
+    
     # опеределяем директорию хранилище под данный запуск
     path = data_get_current_storage_directory(stage, current_date)
 
@@ -115,7 +118,7 @@ def data_load_dataset(stage: Stage, name: Union[DatasetName, str], current_date:
         name = name.value
     df = pd.read_parquet(f'{path}/{name}.parquet')    
     
-    log.debug(f'dataset loaded rows = {df.shape[0]:,}')
+    log.debug(f'{name} rows loaded = {df.shape[0]:,}')
 
     return df
 
@@ -140,14 +143,20 @@ def data_save_csr_matrix(stage: Stage, data_matrix_csr: sparse.csr_matrix, name,
     Сохранение файла датасета в локальное хранилище согласно текущей дате.
     '''
     path = data_get_current_storage_directory(stage, current_date)
-    sparse.save_npz(f'{path}/{name}.npz', data_matrix_csr)
+    
+    log.debug(f'[{name}] rows save = {data_matrix_csr.shape[0]:,}')
+
+    sparse.save_npz(f'{path}/{name}.npz', data_matrix_csr)   
 
 def data_load_csr_matrix(stage: Stage, name, current_date: date) -> sparse.csr_matrix:
     '''
     Загрузка файла датасета из локального хранилища согласно текущей дате.
     '''
+
     path = data_get_current_storage_directory(stage, current_date)
     data_matrix_csr = sparse.load_npz(f'{path}/{name}.npz').astype('float32')
+    
+    log.debug(f'{name} rows loaded = {data_matrix_csr.shape[0]:,}')
 
     return data_matrix_csr
 
@@ -157,6 +166,9 @@ def data_save_id_encoder(stage: Stage, id_encoder: dict, name, current_date: dat
     '''    
 
     path = data_get_current_storage_directory(stage, current_date)
+
+    log.debug(f'[{name}] rows save = {len(id_encoder):,}')
+
     model_utils._dump_json(id_encoder, path, name)
 
 def data_load_id_encoder(stage: Stage, name, current_date: date) -> Tuple[dict, dict]:
@@ -166,6 +178,14 @@ def data_load_id_encoder(stage: Stage, name, current_date: date) -> Tuple[dict, 
 
     path = data_get_current_storage_directory(stage, current_date)
     
-    id_encoder, id_reverse_encoder = model_utils._load_json(path, name)    
+    id_encoder = model_utils._load_json(path, name)    
     
+    # cast back to int from str
+    id_encoder = {int(id): idx for id, idx in id_encoder.items()}
+    
+    # cast back to int from str
+    id_reverse_encoder = {idx: id for id, idx in id_encoder.items()}
+    
+    log.debug(f'[{name}] rows loaded = {len(id_encoder):,}')
+
     return id_encoder, id_reverse_encoder
