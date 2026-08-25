@@ -3,6 +3,7 @@
 
 Алгоритм работы:
 - отбор топ-100 популярных объектов по критерию - количество событий добавления в корзину на текущем временном окне
+- фильтрация результата, чтобы оставить только актуальные объекты
 
 Результирующие файлы:
 - top_100_popular_recommendations - [новый] сгенерированные кандидаты топ-100 популярных объектов
@@ -47,11 +48,21 @@ def step_execute(current_date: date):
     
     # сформируем рекомендации для каждого пользователя путем добавления топ-популярных 
     users = events_train[['userid']].drop_duplicates()
-    
     log.debug(f'users size = {users.shape[0]:,}')
 
     top_100_popular_recommendations = (users        
         .join(items_top_100[['itemid', 'score']], how='cross') 
         .astype({'userid': 'int32', 'itemid': 'int32', 'score': 'float32'})
     )
+    log.debug(f'top_100_popular_recommendations total size = {top_100_popular_recommendations.shape[0]:,}')
+
+    # актуальный каталог
+    items_catalog = pipeline_utils.data_load_dataset(PREV_STAGE, DatasetName.ITEM_CATALOG, current_date)
+    
+    # выполняем фильтрацию
+    top_100_popular_recommendations = top_100_popular_recommendations[top_100_popular_recommendations['itemid'].isin(items_catalog['itemid'])]
+
+    log.debug(f'top_100_popular_recommendations filtered size = {top_100_popular_recommendations.shape[0]:,}')
+
+    # сохраняем результат
     pipeline_utils.data_save_dataset(CURRENT_STAGE, top_100_popular_recommendations, DatasetName.TOP_100_POPULAR_RECOMMENDATIONS, current_date)
