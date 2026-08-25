@@ -47,7 +47,7 @@ def step_execute(current_date: date):
 
     # разделяем train/test данные
     events_df = pipeline_utils.data_load_dataset(PREV_STAGE, DatasetName.EVENT, current_date)
-    events_train, events_test = split_events(current_date, events_df)
+    events_train, events_test = pipeline_utils.split_events(current_date, events_df)
     
     # рассчитаем баллы рейтинга itemid за вклад по каждому типу событий
     events_train_ratings = model_utils.calc_user_item_ratings(events_train)
@@ -87,29 +87,6 @@ def step_execute(current_date: date):
     pipeline_utils.data_save_dataset(CURRENT_STAGE, als_recommendations, DatasetName.ALS_RECOMMENDATIONS_RAW, current_date)
     
     
-def split_events(current_date: date, events_df: pd.DataFrame):
-    '''
-    Разделение данных на train/test.
-    Временное окно на тестирование - 15 дней назад, на обучение - 90 дней назад от тестирования
-    '''
-    log.debug('split_events()')
-
-    # определяем дату разделения и разделяем выборки
-    split_date = pipeline_utils.calc_train_test_split_back_date(current_date)
-
-    events_train, events_test = model_utils.event_train_test_split_window(events_df, split_date)
-
-    log.debug(f'events train/test split date = {split_date}')
-
-    # визуальная проверка соотношения количества записей
-    train_count, test_count = len(events_train), len(events_test)
-    log.debug(f'train count = {train_count:,d}, test count = {test_count:,d}, train/test ratio {100*train_count/(train_count+test_count):.2f}%')
-
-    log.debug(f'train start date = {events_train["date"].min()}, train end date = {events_train["date"].max()}')
-    log.debug(f'test start date = {events_test["date"].min()}, test end date = {events_test["date"].max()}')      
-
-    return events_train, events_test
-
 def fit_model(user_items_csr: sparse.csr_matrix) -> AlternatingLeastSquares:
     '''
     Обучение модели ALS

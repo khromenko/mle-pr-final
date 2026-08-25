@@ -10,6 +10,7 @@
 - FILTER_CANDIDATES_ALS - фильтрация ALS-кандидатов, оставляем только актуальные объекты в продуктовом каталоге
 - GENERATE_CANDIDATES_CONTENT_PREPARE - подготовка данных для генерации кандидатов контентных рекомендаций на основе профиля пользователя 
 - GENERATE_CANDIDATES_CONTENT_EXECUTE - расчет рекомендаций для пользователей на основе близости профиля пользователя и актуальных векторов объектов
+- GENERATE_CANDIDATES_TOP_POPULAR - генарация кандитов рекомендаций - топ-популярных
 
 - формирование кандидатов (ALS, content, popular)
 - фильтрация кандидатов
@@ -49,7 +50,8 @@ from pipeline.dags.steps import (
     step_generate_candidates_als, 
     step_filter_candidates_als,
     step_generate_candidates_content_prepare, 
-    step_generate_candidates_content_execute
+    step_generate_candidates_content_execute,
+    step_generate_candidates_top_popular
 )
 
 ######## Logging setup
@@ -95,7 +97,8 @@ if '__main__' == __name__:
         #step_generate_candidates_als.step_execute(current_date)
         #step_filter_candidates_als.step_execute(current_date)
         #step_generate_candidates_content_prepare.step_execute(current_date)
-        step_generate_candidates_content_execute.step_execute(current_date)
+        #step_generate_candidates_content_execute.step_execute(current_date)
+        step_generate_candidates_top_popular.step_execute(current_date)
 
         # step_7_features_generate()
         # step_8_rank_train()

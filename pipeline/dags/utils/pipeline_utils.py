@@ -28,6 +28,7 @@ class Stage(Enum):
     FILTER_CANDIDATES_ALS = 'FILTER_CANDIDATES_ALS'
     GENERATE_CANDIDATES_CONTENT_PREPARE = 'GENERATE_CANDIDATES_CONTENT_PREPARE'
     GENERATE_CANDIDATES_CONTENT_EXECUTE = 'GENERATE_CANDIDATES_CONTENT_EXECUTE'
+    GENERATE_CANDIDATES_TOP_100_POPULAR = 'GENERATE_CANDIDATES_TOP_100_POPULAR'
 
 class DatasetName(Enum):
     '''
@@ -48,8 +49,9 @@ class DatasetName(Enum):
     ALS_RECOMMENDATIONS = 'als_recommendations'
 
     USER_CATEGORY_PROFILE = 'user_category_profile_df'
-    
     CONTENT_RECOMMENDATIONS = 'content_recommendations'
+
+    TOP_100_POPULAR_RECOMMENDATIONS = 'top_100_popular_recommendations'
 
 
 def schedule_get_current_run_date() -> date:
@@ -137,6 +139,30 @@ def calc_train_test_split_back_date(current_date: date) -> date:
     split_delta = timedelta(days=15) 
     split_date = current_date - split_delta
     return split_date
+
+def split_events(current_date: date, events_df: pd.DataFrame) -> Tuple[pd.DataFrame, pd.DataFrame]:
+    '''
+    Разделение данных на train/test.
+    Временное окно на тестирование - 15 дней назад, на обучение - 90 дней назад от тестирования
+
+    Return
+        - events_train, events_test        
+    '''
+    # определяем дату разделения и разделяем выборки
+    split_date = calc_train_test_split_back_date(current_date)
+
+    events_train, events_test = model_utils.event_train_test_split_window(events_df, split_date)
+
+    log.debug(f'events train/test split date = {split_date}')
+
+    # визуальная проверка соотношения количества записей
+    train_count, test_count = len(events_train), len(events_test)
+    log.debug(f'train count = {train_count:,d}, test count = {test_count:,d}, train/test ratio {100*train_count/(train_count+test_count):.2f}%')
+
+    log.debug(f'train start date = {events_train["date"].min()}, train end date = {events_train["date"].max()}')
+    log.debug(f'test start date = {events_test["date"].min()}, test end date = {events_test["date"].max()}')      
+
+    return events_train, events_test
 
 def data_save_csr_matrix(stage: Stage, data_matrix_csr: sparse.csr_matrix, name, current_date: date):
     '''
