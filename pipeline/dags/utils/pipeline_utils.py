@@ -7,7 +7,7 @@ import numpy as np
 from scipy import sparse
 from datetime import date, datetime, timedelta
 from enum import Enum
-from typing import Union
+from typing import Union, Tuple
 
 # local imports
 import utils, model_utils
@@ -105,6 +105,7 @@ def data_load_dataset(stage: Stage, name: Union[DatasetName, str], current_date:
     Загрузка файла датасета из локального хранилища согласно текущей дате.
     Правила расположения и именования описаны в step_extract_new_data.
     '''
+    log.debug(f'data_load_dataset() name = {name}')
 
     # опеределяем директорию хранилище под данный запуск
     path = data_get_current_storage_directory(stage, current_date)
@@ -114,6 +115,8 @@ def data_load_dataset(stage: Stage, name: Union[DatasetName, str], current_date:
         name = name.value
     df = pd.read_parquet(f'{path}/{name}.parquet')    
     
+    log.debug(f'dataset loaded rows = {df.shape[0]:,}')
+
     return df
 
 def format_info_msg_delta_rows(comment, len_original, len_modified):
@@ -156,7 +159,7 @@ def data_save_id_encoder(stage: Stage, id_encoder: dict, name, current_date: dat
     path = data_get_current_storage_directory(stage, current_date)
     model_utils._dump_json(id_encoder, path, name)
 
-def data_load_id_encoder(stage: Stage, name, current_date: date) -> Tuple(dict, dict):
+def data_load_id_encoder(stage: Stage, name, current_date: date) -> Tuple[dict, dict]:
     '''
     Загрузка id-кодировщика из json-файла локального хранилища согласно текущей дате.
     '''    

@@ -177,6 +177,8 @@ data/**/*.index
 data/**/*.cbm
 catboost_info
 pipeline/artifacts/**/*.parquet
+pipeline/artifacts/**/*.json
+pipeline/artifacts/**/*.npz
 
 # store .env file to get fast app start-up
 #.env 
