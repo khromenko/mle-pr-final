@@ -42,7 +42,7 @@ import utils
 from pipeline.dags.utils import logging_config, pipeline_utils
 from pipeline.dags.utils.pipeline_utils import Stage, DatasetName
 
-######## Logging setup
+######## common setup
 log = logging_config.create_logger(__name__)
 
 CURRENT_STAGE = Stage.EXTRACT
