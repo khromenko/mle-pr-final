@@ -36,7 +36,7 @@ class Stage(Enum):
     GENERATE_RANK_FEATURES = 'GENERATE_RANK_FEATURES'
     RANK_TRAIN = 'RANK_TRAIN'
     RANK_METRICS = 'RANK_METRICS'
-
+    RANK_QUALITY_GATE = 'RANK_QUALITY_GATE'
 class DatasetName(Enum):
     '''
     Обозначение названий файлов для хранения датасетов
@@ -93,11 +93,16 @@ def data_get_current_storage_directory(stage: Stage, current_date: date):
     Создание/проверка директории для хранения данных текущего запуска.
     Родительская директория задана переменной окружения ML_DATA_PATH_{Stage} (см .env-файл).
     Формат текущей директории - v_{current_date} (пример - v_2015-08-26)
+
+    Если `current_date == None`, то формирование пути в корне директории
     '''
 
     parent = utils._get_path(f'ML_DATA_PATH_{stage.value}')
-    path = f'{parent}/v_{current_date.isoformat()}'
-    
+    if current_date != None:
+        path = f'{parent}/v_{current_date.isoformat()}'
+    else:
+        path = parent
+
     os.makedirs(path, exist_ok=True)
     return path 
 
@@ -366,13 +371,15 @@ def data_save_json(stage: Stage, dict_data: dict, name: str, current_date: date)
               
     model_utils._dump_json(dict_data, path, name)
 
-def data_load_json(stage: Stage, name: str, current_date: date) -> dict:
+def data_load_json(stage: Stage, name: str, current_date: Union[date, None]) -> dict:
     '''
     Загрузка словаря из json-файла в локальном хранилище согласно текущей дате.
+    
+    Если `current_date == None`, то поиск файла в корне директории
     '''
     path = data_get_current_storage_directory(stage, current_date)
     
-    dict_data = model_utils._load_json(dict_data, path, name)
+    dict_data = model_utils._load_json(path, name)
     
     log.debug(f'[{name}] load:\n{dict_data}')
     

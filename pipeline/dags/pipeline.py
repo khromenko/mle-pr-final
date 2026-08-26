@@ -8,20 +8,20 @@
 - TRANSFORM - трансформация данных для подготовки модели
 - GENERATE_CANDIDATES_ALS - генерация кандидатов рекомендаций методом коллаборативной фильтрации (модель ALS)
 - FILTER_CANDIDATES_ALS - фильтрация ALS-кандидатов, оставляем только актуальные объекты в продуктовом каталоге
+- GENERATE_SIMILAR_ITEMS - генерация топ-100 похожих объектов для каждого объекта
 - GENERATE_CANDIDATES_CONTENT_PREPARE - подготовка данных для генерации кандидатов контентных рекомендаций на основе профиля пользователя 
 - GENERATE_CANDIDATES_CONTENT_EXECUTE - расчет рекомендаций для пользователей на основе близости профиля пользователя и актуальных векторов объектов
 - GENERATE_CANDIDATES_TOP_POPULAR - генарация кандитов рекомендаций - топ-популярных
+- GENERATE_RANK_FEATURES - генерация признаков для ранжирования кандидатов
+- RANK_TRAIN - обучение модели ранжирования рекомендаций
+- RANK_METRICS - сбор метрик модели ранжирования рекомендаций
 
-- формирование кандидатов (ALS, content, popular)
-- фильтрация кандидатов
-
-- подготовка признаков для ранжирования
-- обучение модели ранжирования
 - валидация метрик
 - сохранение метаданных (срез данных, модели, параметры, метрики, статус)
 - обновление модели в продакшен
 
 Структура директорий для данных:
+- `v_{current_run_date}` - наименование директории хранения "текущей" версий работы пайплайна в каждой из директорий этапа
 - pipeline
     - /artifacts - хранения всех артефактов пайплайна
         - /data - хранения данных
@@ -29,12 +29,14 @@
                 - /initial - исходный источник данных - ссылка на data/initial
                 - /v_{current_run_date} - очередной запуск пайплайна - актуальные данные на дату
             - /clean - очищенные данные
-                - /v_{current_run_date}
             - /transform - трансформированные данные для модели
-                - /v_{current_run_date}
             - /generate_als - коллаборативные персональные рекомендации ALS
-                - /v_{current_run_date}
-
+            - /generate_similar - рекомендаций похожих объектов
+            - /generate_content - контентные рекомендации
+            - /generate_top_popular - рекомендации топ-популярных объектов
+            - /generate_rank_features - признаки для ранжирования
+            - /rank_train - обучение модели ранжирования
+            - /rank_metrics - сбор метрик модели ранжирования
 
 '''
 import pandas as pd
@@ -55,7 +57,8 @@ from pipeline.dags.steps import (
     step_generate_candidates_top_popular,
     step_generate_rank_features,
     step_rank_train,
-    step_rank_metrics
+    step_rank_metrics,
+    step_rank_quality_gate
 )
 
 ######## Logging setup
@@ -91,7 +94,7 @@ current_run_permitted = pipeline_utils.schedule_check_next_run_interval(current_
 ######
 
 if '__main__' == __name__:
-    log.debug('run pieline')
+    log.debug('run pipeline')
     log.debug(f'current_date = {current_date}, last_run_date = {last_run_date}, current_run_permitted = {current_run_permitted}')
 
     if current_run_permitted:
@@ -106,9 +109,9 @@ if '__main__' == __name__:
         #step_generate_candidates_top_popular.step_execute(current_date)
         #step_generate_rank_features.step_execute(current_date)
         #step_rank_train.step_execute(current_date)
-        step_rank_metrics.step_execute(current_date)
-
-        #step_10_metrics_validate()
+        #step_rank_metrics.step_execute(current_date)
+        step_rank_quality_gate.step_execute(current_date)
+        
         #step_8_rank_generate()
         
         # step_11_metadata_update()
