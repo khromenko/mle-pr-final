@@ -17,7 +17,7 @@
 - RANK_METRICS - сбор метрик модели ранжирования рекомендаций
 - RANK_QUALITY_GATE - принятие решение о внедрении модели на основе полученных метрик
 - RANK_GENERATE - подготовка финальных рекомендаци (ранжирование на новой модели)
-- Stage.RELEASE_MODEL - внедрение модели в продакшен
+- RELEASE_MODEL - внедрение модели в продакшен
 
 Структура директорий для данных:
 - `v_{current_run_date}` - наименование директории хранения "текущей" версий работы пайплайна в каждой из директорий этапа
@@ -45,23 +45,10 @@ from datetime import date, datetime, timedelta
 
 # local imports
 from pipeline.dags.utils import logging_config, pipeline_utils
-from pipeline.dags.steps import (
-    step_extract_new_data, 
-    step_clean_data,
-    step_transform_data, 
-    step_generate_candidates_als, 
-    step_filter_candidates_als,
-    step_generate_similar_als,
-    step_generate_candidates_content_prepare, 
-    step_generate_candidates_content_execute,
-    step_generate_candidates_top_popular,
-    step_generate_rank_features,
-    step_rank_train,
-    step_rank_metrics,
-    step_rank_quality_gate,
-    step_rank_generate,
+from pipeline.plugins.steps import (
     step_release_model
 )
+from pipeline.plugins.steps import step_clean_data, step_extract_new_data, step_filter_candidates_als, step_generate_candidates_als, step_generate_candidates_content_execute, step_generate_candidates_content_prepare, step_generate_candidates_top_popular, step_generate_rank_features, step_generate_similar_als, step_rank_generate, step_rank_metrics, step_rank_quality_gate, step_rank_train, step_transform_data
 
 ######## Logging setup
 logging_config.root_config()
