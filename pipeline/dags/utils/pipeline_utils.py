@@ -10,6 +10,7 @@ from datetime import date, datetime, timedelta
 from enum import Enum
 from typing import Union, Tuple
 from implicit.als import AlternatingLeastSquares
+from catboost import CatBoostClassifier
 
 # local imports
 import utils, model_utils
@@ -33,6 +34,7 @@ class Stage(Enum):
     GENERATE_CANDIDATES_CONTENT_EXECUTE = 'GENERATE_CANDIDATES_CONTENT_EXECUTE'
     GENERATE_CANDIDATES_TOP_100_POPULAR = 'GENERATE_CANDIDATES_TOP_100_POPULAR'
     GENERATE_RANK_FEATURES = 'GENERATE_RANK_FEATURES'
+    RANK_TRAIN = 'RANK_TRAIN'
 
 class DatasetName(Enum):
     '''
@@ -52,13 +54,12 @@ class DatasetName(Enum):
     ALS_RECOMMENDATIONS_RAW = 'als_recommendations_raw'
     ALS_RECOMMENDATIONS = 'als_recommendations'
     SIMILAR_RECOMMENDATIONS = 'similar_recommendations'
-
     USER_CATEGORY_PROFILE = 'user_category_profile_df'
     CONTENT_RECOMMENDATIONS = 'content_recommendations'
-
     TOP_100_POPULAR_RECOMMENDATIONS = 'top_100_popular_recommendations'
 
     FEATURES_FOR_RANK = 'features_for_rank'
+    FEATURES_TO_SAMPLE = 'features_to_sample'
 
 def schedule_get_current_run_date() -> date:
     '''
@@ -147,7 +148,7 @@ def data_save_pl_dataset(stage: Stage, lf: pl.LazyFrame, name: Union[DatasetName
 
     lf.sink_parquet(f'{path}/{name}.parquet')
 
-def load_pl_dataset_model(stage: Stage, name: Union[DatasetName, str], current_date: date) -> pl.LazyFrame:
+def data_load_pl_dataset(stage: Stage, name: Union[DatasetName, str], current_date: date) -> pl.LazyFrame:
     '''
     Загрузка polars lazy датасета из локального хранилища согласно текущей дате.
     '''
@@ -280,6 +281,26 @@ def model_load_als(stage: Stage, current_date: date) -> AlternatingLeastSquares:
     log.debug(f'model_als loaded = {model_als}')
 
     return model_als    
+
+def model_save_catboost(stage: Stage, model_cb: CatBoostClassifier, current_date: date):
+    '''
+    Сохранение обученной catboost-модели (`CatBoostClassifier`) в файл `model_catboost_clsf.cbm` в локальное хранилище согласно текущей дате.
+    '''
+    log.debug(f'model_save_catboost() model_cb = {model_cb}')
+
+    path = data_get_current_storage_directory(stage, current_date)
+    model_cb.save_model(f'{path}/model_catboost_clsf.cbm')
+
+def model_load_catboost(stage: Stage, model_cb: CatBoostClassifier, current_date: date):
+    '''
+    Загрузка обученной catboost-модели (`CatBoostClassifier`) из файла `model_catboost_clsf.cbm` в локальное хранилище согласно текущей дате.
+    '''
+
+    path = data_get_current_storage_directory(stage, current_date)
+
+    model_cb = CatBoostClassifier().load_model(f'{path}/model_catboost_clsf.cbm')
+
+    log.debug(f'model_load_catboost() model_cb = {model_cb}')
 
 def filter_dataset_by_actual_catalog(current_date: date, df_with_items: pd.DataFrame, field_name = 'itemid') -> pd.DataFrame:
     '''

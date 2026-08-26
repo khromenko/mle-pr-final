@@ -50,7 +50,7 @@ def step_execute(current_date: date):
     candidates_features = collect_candidates(current_date)
     
     # признаки объектов
-    items_features = pl.from_pandas(collect_item_features(current_date)).lazy()
+    items_features = pl.LazyFrame(collect_item_features(current_date))
 
     log.debug('join candidates and item features ..')
     # сливаем в единый датасет
@@ -71,7 +71,7 @@ def collect_candidates(current_date: date) -> pl.LazyFrame:
     log.debug('collect_candidates()')
 
     # 1 - Загружаем модели и подготавливаем универсальную структуру датасетов для объединения
-    recommendations_als = (pipeline_utils.load_pl_dataset_model(Stage.FILTER_CANDIDATES_ALS, DatasetName.ALS_RECOMMENDATIONS, current_date)
+    recommendations_als = (pipeline_utils.data_load_pl_dataset(Stage.FILTER_CANDIDATES_ALS, DatasetName.ALS_RECOMMENDATIONS, current_date)
         .select(['userid', 'itemid', 'score'])
         .rename({'score': 'score_als'})
         .with_columns(
@@ -80,7 +80,7 @@ def collect_candidates(current_date: date) -> pl.LazyFrame:
             pl.col('score_als').cast(pl.Float32)
         )
     )
-    recommendations_content = (pipeline_utils.load_pl_dataset_model(Stage.GENERATE_CANDIDATES_CONTENT_EXECUTE, DatasetName.CONTENT_RECOMMENDATIONS, current_date)
+    recommendations_content = (pipeline_utils.data_load_pl_dataset(Stage.GENERATE_CANDIDATES_CONTENT_EXECUTE, DatasetName.CONTENT_RECOMMENDATIONS, current_date)
         .select(['userid', 'itemid', 'score'])
         .rename({'score': 'score_content'})
         .with_columns(
@@ -89,7 +89,7 @@ def collect_candidates(current_date: date) -> pl.LazyFrame:
             pl.col('score_content').cast(pl.Float32),
         )
     )
-    recommendations_top_100_pop = (pipeline_utils.load_pl_dataset_model(Stage.GENERATE_CANDIDATES_TOP_100_POPULAR, DatasetName.TOP_100_POPULAR_RECOMMENDATIONS, current_date)
+    recommendations_top_100_pop = (pipeline_utils.data_load_pl_dataset(Stage.GENERATE_CANDIDATES_TOP_100_POPULAR, DatasetName.TOP_100_POPULAR_RECOMMENDATIONS, current_date)
         .select(['userid', 'itemid', 'score'])
         .rename({"score": 'score_popular'})
         .with_columns(

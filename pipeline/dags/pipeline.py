@@ -45,7 +45,7 @@ from datetime import date, datetime, timedelta
 from pipeline.dags.utils import logging_config, pipeline_utils
 from pipeline.dags.steps import (
     step_extract_new_data, 
-    step_clean_data, 
+    step_clean_data,
     step_transform_data, 
     step_generate_candidates_als, 
     step_filter_candidates_als,
@@ -53,7 +53,8 @@ from pipeline.dags.steps import (
     step_generate_candidates_content_prepare, 
     step_generate_candidates_content_execute,
     step_generate_candidates_top_popular,
-    step_generate_rank_features
+    step_generate_rank_features,
+    step_rank_train
 )
 
 ######## Logging setup
@@ -98,13 +99,12 @@ if '__main__' == __name__:
         #step_transform_data.step_execute(current_date)
         #step_generate_candidates_als.step_execute(current_date)
         #step_filter_candidates_als.step_execute(current_date)
-        step_generate_similar_als.step_execute(current_date)
-
+        #step_generate_similar_als.step_execute(current_date)
         #step_generate_candidates_content_prepare.step_execute(current_date)
         #step_generate_candidates_content_execute.step_execute(current_date)
         #step_generate_candidates_top_popular.step_execute(current_date)
         #step_generate_rank_features.step_execute(current_date)
-
+        step_rank_train.step_execute(current_date)
         # step_8_rank_train()
         # step_9_metrics_collect()
         # step_10_metrics_validate()
