@@ -15,8 +15,9 @@
 - GENERATE_RANK_FEATURES - генерация признаков для ранжирования кандидатов
 - RANK_TRAIN - обучение модели ранжирования рекомендаций
 - RANK_METRICS - сбор метрик модели ранжирования рекомендаций
+- RANK_QUALITY_GATE - принятие решение о внедрении модели на основе полученных метрик
+- RANK_GENERATE - подготовка финальных рекомендаци (ранжирование на новой модели)
 
-- валидация метрик
 - сохранение метаданных (срез данных, модели, параметры, метрики, статус)
 - обновление модели в продакшен
 
@@ -58,7 +59,8 @@ from pipeline.dags.steps import (
     step_generate_rank_features,
     step_rank_train,
     step_rank_metrics,
-    step_rank_quality_gate
+    step_rank_quality_gate,
+    step_rank_generate
 )
 
 ######## Logging setup
@@ -110,11 +112,9 @@ if '__main__' == __name__:
         #step_generate_rank_features.step_execute(current_date)
         #step_rank_train.step_execute(current_date)
         #step_rank_metrics.step_execute(current_date)
-        step_rank_quality_gate.step_execute(current_date)
-        
-        #step_8_rank_generate()
-        
-        # step_11_metadata_update()
+        #step_rank_quality_gate.step_execute(current_date)
+        step_rank_generate.step_execute(current_date)
+
         # step_12_ml_model_update()
 
     else:

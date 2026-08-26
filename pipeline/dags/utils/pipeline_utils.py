@@ -37,6 +37,8 @@ class Stage(Enum):
     RANK_TRAIN = 'RANK_TRAIN'
     RANK_METRICS = 'RANK_METRICS'
     RANK_QUALITY_GATE = 'RANK_QUALITY_GATE'
+    RANK_GENERATE = 'RANK_GENERATE'
+            
 class DatasetName(Enum):
     '''
     Обозначение названий файлов для хранения датасетов
@@ -63,6 +65,9 @@ class DatasetName(Enum):
     FEATURES_TO_SAMPLE = 'features_to_sample'
 
     CANDIDATES_RANKED = 'candidates_ranked'
+
+    RECOMMENDATIONS_PERSONAL_DETAIL = 'recommendations_personal_detail'
+    RECOMMENDATIONS_PERSONAL = 'recommendations_personal'
 
 # признаки для ранжирования
 rank_feature_cols = ['score_als', 'score_content', 'score_popular', 'cat_level',	'cat_items_count']
@@ -147,7 +152,7 @@ def data_save_pl_dataset(stage: Stage, lf: pl.LazyFrame, name: Union[DatasetName
     '''
     Сохранение файла polars датасета в локальное хранилище согласно текущей дате.
     '''
-    log.debug(f'[{name}] loading ..')
+    log.debug(f'[{name}] save ..')
 
     # опеределяем директорию хранилище под данный запуск
     path = data_get_current_storage_directory(stage, current_date)
