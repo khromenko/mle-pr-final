@@ -35,6 +35,7 @@ class Stage(Enum):
     GENERATE_CANDIDATES_TOP_100_POPULAR = 'GENERATE_CANDIDATES_TOP_100_POPULAR'
     GENERATE_RANK_FEATURES = 'GENERATE_RANK_FEATURES'
     RANK_TRAIN = 'RANK_TRAIN'
+    RANK_METRICS = 'RANK_METRICS'
 
 class DatasetName(Enum):
     '''
@@ -60,6 +61,11 @@ class DatasetName(Enum):
 
     FEATURES_FOR_RANK = 'features_for_rank'
     FEATURES_TO_SAMPLE = 'features_to_sample'
+
+    CANDIDATES_RANKED = 'candidates_ranked'
+
+# признаки для ранжирования
+rank_feature_cols = ['score_als', 'score_content', 'score_popular', 'cat_level',	'cat_items_count']
 
 def schedule_get_current_run_date() -> date:
     '''
@@ -291,7 +297,7 @@ def model_save_catboost(stage: Stage, model_cb: CatBoostClassifier, current_date
     path = data_get_current_storage_directory(stage, current_date)
     model_cb.save_model(f'{path}/model_catboost_clsf.cbm')
 
-def model_load_catboost(stage: Stage, model_cb: CatBoostClassifier, current_date: date):
+def model_load_catboost(stage: Stage, current_date: date):
     '''
     Загрузка обученной catboost-модели (`CatBoostClassifier`) из файла `model_catboost_clsf.cbm` в локальное хранилище согласно текущей дате.
     '''
@@ -301,6 +307,8 @@ def model_load_catboost(stage: Stage, model_cb: CatBoostClassifier, current_date
     model_cb = CatBoostClassifier().load_model(f'{path}/model_catboost_clsf.cbm')
 
     log.debug(f'model_load_catboost() model_cb = {model_cb}')
+
+    return model_cb
 
 def filter_dataset_by_actual_catalog(current_date: date, df_with_items: pd.DataFrame, field_name = 'itemid') -> pd.DataFrame:
     '''
@@ -347,3 +355,25 @@ def get_item_category_df(current_date: date, only_item_available = False) -> pd.
         log.debug(f'[item_category_df] - available items - rows = {item_category_df.shape[0]:,}')
 
     return item_category_df
+
+def data_save_json(stage: Stage, dict_data: dict, name: str, current_date: date):
+    '''
+    Сохранение json-файла в локальное хранилище согласно текущей дате.
+    '''
+    path = data_get_current_storage_directory(stage, current_date)
+    
+    log.debug(f'[{name}] save:\n{dict_data}')
+              
+    model_utils._dump_json(dict_data, path, name)
+
+def data_load_json(stage: Stage, name: str, current_date: date) -> dict:
+    '''
+    Загрузка словаря из json-файла в локальном хранилище согласно текущей дате.
+    '''
+    path = data_get_current_storage_directory(stage, current_date)
+    
+    dict_data = model_utils._load_json(dict_data, path, name)
+    
+    log.debug(f'[{name}] load:\n{dict_data}')
+    
+    return dict_data

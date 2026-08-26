@@ -590,11 +590,11 @@ def gather_metrics_for_recomendations(events_test: pd.DataFrame, events_train: p
 
     metrics = {
         'top_k': top_k,
-        'precision': float(precision),
-        'recall': float(recall),
-        'NDCG': float(ndcg),
-        'coverage': float(coverage),
-        'novelty': float(novelty)
+        'precision': round(float(precision), 6),
+        'recall': round(float(recall), 6),
+        'NDCG': round(float(ndcg), 6),
+        'coverage': round(float(coverage), 6),
+        'novelty': round(float(novelty), 6)
     }
     return metrics
 

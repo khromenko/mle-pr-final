@@ -1,5 +1,5 @@
 """
-Этап пайплайна - Stage.EXECUTE_RANK - выполнение ранжирования рекомендаций
+Этап пайплайна - Stage.RANK_TRAIN - обучение модели ранжирования рекомендаций
 
 Алгоритм работы:
 - разделение данных на train-test для ранжирования - 15 дней, отданных на тестирование кандидатов, разбиваются на 10 и 5 дней для обучения и тестирования ранжирования
@@ -176,7 +176,9 @@ def train_model(features_to_sample: pd.DataFrame) -> CatBoostClassifier:
     '''
     log.debug('train_model()') 
 
-    feature_cols = ['score_als', 'score_content', 'score_popular', 'cat_level',	'cat_items_count']
+    #['score_als', 'score_content', 'score_popular', 'cat_level',	'cat_items_count']
+    feature_cols = pipeline_utils.rank_feature_cols
+    
     X = features_to_sample[feature_cols]
     y = features_to_sample['target']
 
