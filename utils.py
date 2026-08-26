@@ -20,6 +20,17 @@ def _get_path(env_name: str):
 
     return path 
 
+def _get_param(env_name: str):
+    '''
+    Получение настроек из переменных окружения 
+    '''
+    dotenv.load_dotenv()
+    value = os.getenv(env_name)
+    if value is None:
+        raise Exception(f'Env var [{env_name}] is not set, check .env file')
+    
+    return value 
+
 def _get_data_path():
     '''
     Корневая директория для всех датасетов и артефактов - см. $DATA_PATH

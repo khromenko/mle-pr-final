@@ -5,6 +5,7 @@ import os
 import pandas as pd
 import polars as pl
 import numpy as np
+import json
 from scipy import sparse
 from datetime import date, datetime, timedelta
 from enum import Enum
@@ -38,6 +39,7 @@ class Stage(Enum):
     RANK_METRICS = 'RANK_METRICS'
     RANK_QUALITY_GATE = 'RANK_QUALITY_GATE'
     RANK_GENERATE = 'RANK_GENERATE'
+    RELEASE_MODEL = 'RELEASE_MODEL'
             
 class DatasetName(Enum):
     '''
@@ -389,3 +391,20 @@ def data_load_json(stage: Stage, name: str, current_date: Union[date, None]) -> 
     log.debug(f'[{name}] load:\n{dict_data}')
     
     return dict_data
+
+def check_quality_gate_passed() -> bool:
+    '''
+     Поверка, что quality-gate пройден:
+     - `Stage.RANK_QUALITY_GATE` - артефакт `approval_result_new.json` в корне директории - параметр `release_approved` == True
+     - во всех других случаях и ошибках проверка считается не пройденной
+     '''
+
+    release_approved = False
+    try:
+        approval_result_new = data_load_json(Stage.RANK_QUALITY_GATE, 'approval_result_new', None)
+        release_approved = "true" == str(approval_result_new['release_approved']).lower()
+    except (FileNotFoundError, ValueError):
+        log.debug(f'Stage.RANK_QUALITY_GATE - file approval_result_new.json not found')
+        release_approved = False
+    
+    return release_approved

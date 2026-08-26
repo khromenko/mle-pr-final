@@ -17,9 +17,7 @@
 - RANK_METRICS - сбор метрик модели ранжирования рекомендаций
 - RANK_QUALITY_GATE - принятие решение о внедрении модели на основе полученных метрик
 - RANK_GENERATE - подготовка финальных рекомендаци (ранжирование на новой модели)
-
-- сохранение метаданных (срез данных, модели, параметры, метрики, статус)
-- обновление модели в продакшен
+- Stage.RELEASE_MODEL - внедрение модели в продакшен
 
 Структура директорий для данных:
 - `v_{current_run_date}` - наименование директории хранения "текущей" версий работы пайплайна в каждой из директорий этапа
@@ -38,6 +36,7 @@
             - /generate_rank_features - признаки для ранжирования
             - /rank_train - обучение модели ранжирования
             - /rank_metrics - сбор метрик модели ранжирования
+            - /release_model - данные для релиза модели
 
 '''
 import pandas as pd
@@ -60,7 +59,8 @@ from pipeline.dags.steps import (
     step_rank_train,
     step_rank_metrics,
     step_rank_quality_gate,
-    step_rank_generate
+    step_rank_generate,
+    step_release_model
 )
 
 ######## Logging setup
@@ -113,9 +113,9 @@ if '__main__' == __name__:
         #step_rank_train.step_execute(current_date)
         #step_rank_metrics.step_execute(current_date)
         #step_rank_quality_gate.step_execute(current_date)
-        step_rank_generate.step_execute(current_date)
-
-        # step_12_ml_model_update()
+        #step_rank_generate.step_execute(current_date)
+        step_release_model.step_execute(current_date)
+        
 
     else:
         log.info(f'too early run pipeline attempt - less than [{schedule_pipeline_days_delta}] days past')
