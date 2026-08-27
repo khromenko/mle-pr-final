@@ -24,9 +24,9 @@
 from datetime import date
 
 # local imports
-from pipeline.utils import pipeline_utils
-from pipeline.utils.pipeline_utils import Stage
-from pipeline.utils import logging_config
+from my_project_recsys.utils import pipeline_utils
+from my_project_recsys.utils.pipeline_utils import Stage
+from my_project_recsys.utils import logging_config
 
 ######## common setup
 log = logging_config.create_logger(__name__)

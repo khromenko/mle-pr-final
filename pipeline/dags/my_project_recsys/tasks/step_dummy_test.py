@@ -9,7 +9,7 @@
 from datetime import date
 
 # local imports
-from pipeline.utils import logging_config
+from my_project_recsys.utils import utils, model_utils, logging_config
 
 ######## common setup
 log = logging_config.create_logger(__name__)

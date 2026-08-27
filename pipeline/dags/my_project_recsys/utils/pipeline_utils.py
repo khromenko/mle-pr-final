@@ -14,8 +14,7 @@ from implicit.als import AlternatingLeastSquares
 from catboost import CatBoostClassifier
 
 # local imports
-import utils, model_utils
-from pipeline.utils import logging_config
+from my_project_recsys.utils import utils, model_utils, logging_config
 
 log = logging_config.create_logger(__name__)
 

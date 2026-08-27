@@ -44,11 +44,26 @@ import numpy as np
 from datetime import date, datetime, timedelta
 
 # local imports
-from pipeline.steps import step_clean_data, step_extract_new_data, step_filter_candidates_als, step_generate_candidates_als, step_generate_candidates_content_execute, step_generate_candidates_content_prepare, step_generate_candidates_top_popular, step_generate_rank_features, step_generate_similar_als, step_rank_generate, step_rank_metrics, step_rank_quality_gate, step_rank_train, step_release_model, step_transform_data
-from pipeline.utils import logging_config
-from pipeline.utils import pipeline_utils
-from pipeline.steps import (
-    step_dummy_test
+
+from my_project_recsys.utils import logging_config
+from my_project_recsys.utils import pipeline_utils
+from my_project_recsys.tasks import (
+    step_dummy_test,
+    step_transform_data,
+    step_clean_data, 
+    step_extract_new_data, 
+    step_filter_candidates_als, 
+    step_generate_candidates_als, 
+    step_generate_candidates_content_execute, 
+    step_generate_candidates_content_prepare, 
+    step_generate_candidates_top_popular, 
+    step_generate_rank_features, 
+    step_generate_similar_als, 
+    step_rank_generate, 
+    step_rank_metrics, 
+    step_rank_quality_gate, 
+    step_rank_train, 
+    step_release_model
 )
 
 ######## Logging setup
@@ -82,11 +97,21 @@ current_date = pipeline_utils.schedule_get_current_run_date()
 current_run_permitted = pipeline_utils.schedule_check_next_run_interval(current_date, last_run_date, schedule_pipeline_days_delta)
 
 ######
+from airflow.decorators import dag, task
 
+@dag(
+    dag_id="my-recsys-pipeline",
+    description="execute tasks for learning recomendation system ml-model, generate recomendations and deploy results to production",
+    start_date=date(2015,8,26),
+    schedule=timedelta(days=10),
+    catchup=False,
+    tags=['mle-study'])
 def run_pipeline():
     log.debug('run_pipeline()')
 
-    step_dummy_test.step_execute(current_date)
+    @task
+    def dummy_test():
+        step_dummy_test.step_execute(current_date)
     
     #step_extract_new_data.step_execute(current_date)
     #step_clean_data.step_execute(current_date)
@@ -104,11 +129,4 @@ def run_pipeline():
     #step_rank_generate.step_execute(current_date)
     #step_release_model.step_execute(current_date)    
 
-if '__main__' == __name__:
-    log.debug('run pipeline')
-    log.debug(f'current_date = {current_date}, last_run_date = {last_run_date}, current_run_permitted = {current_run_permitted}')
-
-    if current_run_permitted:
-        run_pipeline()        
-    else:
-        log.info(f'too early run pipeline attempt - less than [{schedule_pipeline_days_delta}] days past')
+run_pipeline()

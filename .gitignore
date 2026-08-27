@@ -162,7 +162,7 @@ cython_debug/
 #.idea/
 
 old/
-.vscode/
+#.vscode/
 .DS_Store
 
 ## project specific
@@ -184,3 +184,6 @@ pipeline/artifacts/**/*.cbm
 
 # store .env file to get fast app start-up
 #.env 
+
+# сохраним настройки vs code, чтобы все модули успешно запускались как в ноутбуке, так и в терминале
+#.vscode/settings.json - уберем отсюда

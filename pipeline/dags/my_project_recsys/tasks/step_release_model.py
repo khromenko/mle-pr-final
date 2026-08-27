@@ -35,10 +35,8 @@ import pandas as pd
 import polars as pl
 
 # local imports
-from pipeline.utils import logging_config
-import utils, model_utils
-from pipeline.utils import pipeline_utils
-from pipeline.utils.pipeline_utils import Stage, DatasetName
+from my_project_recsys.utils import utils, logging_config, pipeline_utils
+from my_project_recsys.utils.pipeline_utils import Stage, DatasetName
 
 ######## common setup
 log = logging_config.create_logger(__name__)

@@ -4,7 +4,7 @@ import os
 import sys
 
 # local imports
-from app import app_utils
+from my_project_recsys.utils import utils
 
 '''
 Configure common logging framework
@@ -15,9 +15,9 @@ Configure common logging framework
 #ML_LOG_FORMAT = %(asctime)s | %(levelname)s | %(name)s:%(funcName)s:%(lineno)d - %(message)s
 #ML_LOG_DATE_FORMAT = %d.%m.%y %H:%M:%S
 
-LOG_DIR =  app_utils.get_path('ML_LOG_DIR')
-LOG_FORMAT = app_utils.get_app_param('ML_LOG_FORMAT') 
-DATE_FORMAT = app_utils.get_app_param('ML_LOG_DATE_FORMAT')
+LOG_DIR =  utils._get_path('ML_LOG_DIR')
+LOG_FORMAT = utils._get_param('ML_LOG_FORMAT') 
+DATE_FORMAT = utils._get_param('ML_LOG_DATE_FORMAT')
 
 def root_config():
     logging.basicConfig(

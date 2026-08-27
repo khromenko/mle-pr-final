@@ -22,16 +22,10 @@
 
 from datetime import date, timedelta
 import pandas as pd
-from scipy import sparse
-from implicit.als import AlternatingLeastSquares
-from typing import Tuple
-import threadpoolctl
 
 # local imports
-import model_utils
-from pipeline.utils import pipeline_utils
-from pipeline.utils.pipeline_utils import Stage, DatasetName
-from pipeline.utils import logging_config
+from my_project_recsys.utils import pipeline_utils, logging_config
+from my_project_recsys.utils.pipeline_utils import Stage, DatasetName
 
 ######## common setup
 log = logging_config.create_logger(__name__)
@@ -56,4 +50,3 @@ def step_execute(current_date: date):
 
     # сохраняем  результат
     pipeline_utils.data_save_dataset(CURRENT_STAGE, als_recommendations_available, DatasetName.ALS_RECOMMENDATIONS, current_date)
-    

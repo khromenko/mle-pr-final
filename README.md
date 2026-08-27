@@ -197,10 +197,12 @@
     ```
 
 - добавленные зависимости (согласно последовательности выполняемых задач, версии библиотек берем из последнего проекта uplift-моделирования)
-    - Анализ и разработка ML модели
-        - pandas==2.3.1 - dataset processing
-        - python-dotenv - .env file support
+    - Работа с ноутбуком
         - ipykernel - Jupiter Notebook support
+
+    - Анализ и разработка ML модели (см. файл - `pipeline_requirements.txt`)
+        - pandas==2.3.1 - dataset processing
+        - python-dotenv - .env file support    
         - seaborn==0.13.2 - plot library
         - pyarrow==25.0.0 - parquet file type support
         - implicit==0.7.2 - применение модели ALS
@@ -215,6 +217,20 @@
         - uvicorn==0.24.0.post1 - http-сервер, который запускает fastapi-приложение
         - requests==2.31.0 - обработчик http-запросов
         - pytest - тестирование сервиса
+
+    - Запуск пайплайна               
+        - скопировать зависимости для пайплайна в директорию `pipeline` для установки в докере
+        ```
+        cp pipeline_requirements.txt pipeline/airflow_requirements.txt
+        ```
+        - исправить проблемные зависимости при старте Airflow в файле `pipeline/airflow_requirements.txt`
+            - numpy==1.26.2
+        
+        - запуск Airflow через докер выполнять из директории pipeline
+        ```
+        docker compose build
+        docker compose up
+        ```
 
 # Airflow
     - пайплайн подготовки данных
@@ -400,24 +416,48 @@ P.S. для справки - настройки модулей для тести
 Варианты запуска
     - ручной запуск (без Airflow) (предварительно раскометировать нужные этапы в `pipeline.py`)
         ```
-        python -m pipeline.dags.pipeline
+        python -m pipeline.local_standalone.pipeline
         ```
+
+        - чтобы не было конфликтов путей и все модули во всех окружениях (vscode + terminal + jupiter + Airflow) друг друга видели необходимо дополнительно настроить VS Code и Jupiter Notebook
+            - в .env файле прописать 
+                - `PYTHONPATH=~/mle_projects/sprint-6-final-project/mle-pr-final/pipeline/dags`
+            
+            - .vscode/settings.json добавить или создать
+                ```
+                {
+                    "python.envFile": "${workspaceFolder}/.env",
+                    "python.analysis.extraPaths": [
+                        "${workspaceFolder}/pipeline/dags"
+                    ],
+                    "terminal.integrated.env.linux": {
+                        "PYTHONPATH": "${workspaceFolder}:${workspaceFolder}/pipeline/dags"
+                    }
+                }
+                ```
+            - при работе в jupiter notebook в самом начале также подключается python path
+                ```
+                # подключаем пути из pipeline/dags, так как это самостельный корень для Airflow
+                project_root = "/home/mle-user/mle_projects/sprint-6-final-project/mle-pr-final"
+                sys.path.insert(1, os.path.join(project_root, "pipeline/dags"))
+                ```
+
     - запуск через Airflow 
-        - параметры DAG заданы в том же `pipeline.py`
+        - директория `pipeline/dags` является корневой для работы внутри Airflow
+        - DAG описан в `pipeline/dags/pipeline.py`        
 
 Настройка Airflow    
 - рабочие директории
-    -/dags 
-        - `pipeline.py`
-        - utils
-            - вспомогательные python-утилиты (скрипты/модули)
+    -/dags
+        - pipeline.py - главный DAG запуска пайплайн
+        - /my_project_recsys - отдельная директория, чтобы сохранить все вспомогательные файлы и не мешать самому Airflow
+            - /tasks - этапы (задачи) работы конвейера
+            - /utils - вспомогательные python-утилиты (скрипты/модули)
     -/logs 
         - логи пайплайна
         - логи Airflow
-    -/plugins 
-        - шаги пайплайна в виде py-файлов
-    -/config 
-        - не используется
+    -/plugins - плагины Airflow (не используется)
+    -/config - конфиги Airflow (не используется)
 
 - cохранить AIRFLOW_UID в файл .env
     - это необходимо для корректной работы Airflow при запуске

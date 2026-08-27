@@ -12,7 +12,7 @@ import faiss
 from catboost import CatBoostClassifier
 
 # local imports
-import utils
+import my_project_recsys.utils.utils as utils
 
 def _get_data_path_model():
     '''

@@ -47,10 +47,10 @@ from datetime import date
 import pandas as pd
 
 # local imports
-from pipeline.utils import logging_config
-import utils
-from pipeline.utils import pipeline_utils
-from pipeline.utils.pipeline_utils import Stage, DatasetName
+import my_project_recsys.utils.utils as utils
+from my_project_recsys.utils import logging_config
+from my_project_recsys.utils import pipeline_utils
+from my_project_recsys.utils.pipeline_utils import Stage, DatasetName
 
 ######## common setup
 log = logging_config.create_logger(__name__)

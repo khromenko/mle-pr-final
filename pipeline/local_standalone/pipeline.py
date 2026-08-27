@@ -44,10 +44,11 @@ import numpy as np
 from datetime import date, datetime, timedelta
 
 # local imports
-from pipeline.steps import step_clean_data, step_extract_new_data, step_filter_candidates_als, step_generate_candidates_als, step_generate_candidates_content_execute, step_generate_candidates_content_prepare, step_generate_candidates_top_popular, step_generate_rank_features, step_generate_similar_als, step_rank_generate, step_rank_metrics, step_rank_quality_gate, step_rank_train, step_release_model, step_transform_data
-from pipeline.utils import logging_config
-from pipeline.utils import pipeline_utils
-from pipeline.steps import (
+from my_project_recsys.tasks import step_clean_data, step_extract_new_data, step_filter_candidates_als, step_generate_candidates_als, step_generate_candidates_content_execute, step_generate_candidates_content_prepare, step_generate_candidates_top_popular, step_generate_rank_features, step_generate_similar_als, step_rank_generate, step_rank_metrics, step_rank_quality_gate, step_rank_train, step_release_model
+from my_project_recsys.tasks import step_transform_data
+from my_project_recsys.utils import logging_config
+from my_project_recsys.utils import pipeline_utils
+from my_project_recsys.tasks import (
     step_dummy_test
 )
 
@@ -105,7 +106,7 @@ def run_pipeline():
     #step_release_model.step_execute(current_date)    
 
 if '__main__' == __name__:
-    log.debug('run pipeline')
+    log.debug('run as python-file __main__')
     log.debug(f'current_date = {current_date}, last_run_date = {last_run_date}, current_run_permitted = {current_run_permitted}')
 
     if current_run_permitted:
