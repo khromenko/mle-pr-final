@@ -46,7 +46,7 @@ from datetime import date, datetime, timedelta
 # local imports
 
 from my_project_recsys.utils import logging_config
-from my_project_recsys.utils import pipeline_utils
+from my_project_recsys.utils import pipeline_utils, utils
 from my_project_recsys.tasks import (
     step_dummy_test,
     step_transform_data,
@@ -92,9 +92,9 @@ from airflow.operators.python import get_current_context, ShortCircuitOperator
 schedule_pipeline_days_delta = 10
 
 ######## Logging setup
-logger_name = __name__
+#logger_name = __name__
 logging_config.root_config()
-log = logging_config.create_logger(logger_name)    
+log = logging_config.create_logger('pipeline')    
 
 ######## Random state 
 RANDOM_STATE = 19
@@ -106,36 +106,35 @@ def check_schedule_interval_permitted(data_interval_end: date = None, dag_run = 
     """
     log.debug(f'check_schedule_interval() data_interval_end = {data_interval_end}, dag_run = {dag_run}')
 
-    #airflow_context = get_current_context()
-    #ata_interval_end = airflow_context['data_interval_end']
-    #dag_run = airflow_context['dag_run']
-
-    current_date = data_interval_end
+    current_date = data_interval_end.date()
 
     # 1. находим предыдущий успешный запуск
     prev_run = dag_run.get_previous_dagrun(state="success")
 
-    # 2. Если это самый первый запуск пайплайна, то сравнивать не с чем — разрешаем запуск
-    if not prev_run:
-        log.debug("No previous runs found - it is first - run permitted")
-        return True
+    # 2. Если это самый первый запуск пайплайна, то сравнивать не с чем — берем из конфига (.env) дату старта модели
+    if not prev_run:        
+        start_date_str = utils._get_param('MODEL_START_DATE')
+        last_run_date = datetime.fromisoformat(start_date_str).date()
+        
+        log.debug(f'No previous runs found - it is first - take model start date = {last_run_date}')
+    else:
+        last_run_date = prev_run.data_interval_end.date()
 
     # 3. Считаем разницу во времени от предыдущего успешного запуска
-    last_run_date = prev_run.data_interval_end
     days_past = (current_date - last_run_date).days
     
     current_run_permitted = pipeline_utils.schedule_check_next_run_interval(current_date, last_run_date, schedule_pipeline_days_delta)
 
     log.debug(f'current run logical date (data_interval_end): {current_date}')
     log.debug(f'previous success run date: {last_run_date}')
-    log.debug(f'days delta: {days_past})')
+    log.debug(f'days delta: {days_past}')
     log.debug(f'run permitted: {current_run_permitted}')
 
     if not current_run_permitted:
         error_msg = f"skip this run: past [{days_past}] days, but should be 10"
         log.warning(error_msg)
         
-        raise False
+        return False
 
     log.debug("Run permitted - start pipeline ...")
     return True
@@ -143,7 +142,7 @@ def check_schedule_interval_permitted(data_interval_end: date = None, dag_run = 
 @dag(
     dag_id="my-recsys-pipeline",
     description="execute tasks for learning recomendation system ml-model, generate recomendations and deploy results to production",
-    start_date=datetime(2015,8,26),
+    start_date=datetime(2015,8,16),
     #start_date=datetime(2026,8,26),
     schedule=timedelta(days=10),
     max_active_runs=1, # чтобы не запускать параллельно несколько задач (если нагонять прошлое Catchup = True)
@@ -162,10 +161,22 @@ def run_pipeline():
     def dummy_test(data_interval_end: datetime = None):
         step_dummy_test.step_execute(data_interval_end.date())
     
-    #step_extract_new_data.step_execute(current_date)
-    #step_clean_data.step_execute(current_date)
-    #step_transform_data.step_execute(current_date)
-    #step_generate_candidates_als.step_execute(current_date)
+    @task
+    def extract_new_data(data_interval_end: datetime = None):
+        step_extract_new_data.step_execute(data_interval_end.date())
+
+    @task
+    def clean_data(data_interval_end: datetime = None):
+        step_clean_data.step_execute(data_interval_end.date())
+    
+    @task
+    def transform_data(data_interval_end: datetime = None):
+        step_transform_data.step_execute(data_interval_end.date())
+
+    @task
+    def generate_candidates_als(data_interval_end: datetime = None):
+        step_generate_candidates_als.step_execute(data_interval_end.date())
+        
     #step_filter_candidates_als.step_execute(current_date)
     #step_generate_similar_als.step_execute(current_date)
     #step_generate_candidates_content_prepare.step_execute(current_date)
@@ -180,6 +191,12 @@ def run_pipeline():
 
     # Execute pipeline
 
-    check_interval >> dummy_test()
+    (check_interval >> 
+        #dummy_test() >> 
+        extract_new_data() >> 
+        clean_data() >> 
+        transform_data() >> 
+        generate_candidates_als()
+    )
 
 ml_pipeline = run_pipeline()

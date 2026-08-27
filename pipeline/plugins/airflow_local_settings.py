@@ -19,12 +19,27 @@ os.makedirs(LOG_DIR, exist_ok=True)
 # 1. Добавляем ваш кастомный хандлер в список доступных
 LOGGING_CONFIG['handlers']['my_pipeline_file'] = {
     'class': 'logging.FileHandler',
-    'formatter': 'airflow', # или создайте свой в LOGGING_CONFIG['formatters']
+    'formatter': 'airflow', 
     'filename': f'{LOG_DIR}/pipeline.log',
     'mode': 'a',
 }
 
+LOGGING_CONFIG["loggers"]["my_project_recsys"] = {
+    "handlers": ["my_pipeline_file"],  
+    "level": "DEBUG",
+    # выключаем propagate, чтобы Airflow не перехватывал логи в stdout как WARNING
+    "propagate": False,
+}
+
+LOGGING_CONFIG["loggers"]["pipeline"] = {
+    "handlers": ["my_pipeline_file"],  
+    "level": "DEBUG",
+    # выключаем propagate, чтобы Airflow не перехватывал логи в stdout как WARNING
+    "propagate": False,
+}
+
 # 2. Подключаем этот хандлер к логгеру тасок Airflow
 # При этом родной хандлер Airflow ('task') сохраняется, и UI не ломается!
-LOGGING_CONFIG['loggers']['airflow.task']['handlers'].append('my_pipeline_file')
-LOGGING_CONFIG['loggers']['airflow.task']['level'] = 'DEBUG'
+
+#LOGGING_CONFIG['loggers']['airflow.task']['handlers'].append('my_pipeline_file')
+#LOGGING_CONFIG['loggers']['airflow.task']['level'] = 'DEBUG'

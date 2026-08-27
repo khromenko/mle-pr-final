@@ -91,12 +91,12 @@ def fake_schedule_get_last_run_date() -> date:
 
 def schedule_check_next_run_interval(current_date: date, last_run_date: date, schedule_pipeline_days_delta: int) -> bool:
     '''
-    Проверка что прошло достаточно времени, чтобы запустить новый пайплайн обучения
+    Проверка что прошло ровно 10 дней, чтобы запустить новый пайплайн обучения
     '''
-    days_past = current_date - last_run_date
+    days_past = (current_date - last_run_date).days
     log.debug(f'days_past = {days_past}')
 
-    return days_past >= timedelta(days=schedule_pipeline_days_delta)
+    return days_past == schedule_pipeline_days_delta
 
 def data_get_current_storage_directory(stage: Stage, current_date: date):
     '''
