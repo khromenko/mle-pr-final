@@ -24,8 +24,9 @@
 from datetime import date
 
 # local imports
-from pipeline.dags.utils import logging_config, pipeline_utils
-from pipeline.dags.utils.pipeline_utils import Stage
+from pipeline.utils import pipeline_utils
+from pipeline.utils.pipeline_utils import Stage
+from pipeline.utils import logging_config
 
 ######## common setup
 log = logging_config.create_logger(__name__)

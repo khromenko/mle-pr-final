@@ -15,7 +15,7 @@ from catboost import CatBoostClassifier
 
 # local imports
 import utils, model_utils
-from pipeline.dags.utils import logging_config
+from pipeline.utils import logging_config
 
 log = logging_config.create_logger(__name__)
 
