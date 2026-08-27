@@ -28,7 +28,7 @@ def root_config():
             ],
         format=LOG_FORMAT,
         datefmt=DATE_FORMAT,
-        force=True #rewrite pytest or other defaults
+        force=True, #rewrite pytest or other defaults
     )
 
 def create_logger(logger_name: str):

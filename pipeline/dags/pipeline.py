@@ -66,13 +66,12 @@ from my_project_recsys.tasks import (
     step_release_model
 )
 
-######## Logging setup
-logging_config.root_config()
-log = logging_config.create_logger(__name__)
-
-######## Random state 
-RANDOM_STATE = 19
-np.random.seed(RANDOM_STATE)
+###### Airflow
+from airflow.decorators import dag, task
+from datetime import datetime, timedelta
+from airflow.decorators import task
+from airflow.exceptions import AirflowSkipException
+from airflow.operators.python import get_current_context, ShortCircuitOperator
 
 ###### Расписание запуска
 """
@@ -92,26 +91,76 @@ np.random.seed(RANDOM_STATE)
 # интервал времени для повторного запуска пайплайна
 schedule_pipeline_days_delta = 10
 
-last_run_date = pipeline_utils.schedule_get_last_run_date()
-current_date = pipeline_utils.schedule_get_current_run_date()
-current_run_permitted = pipeline_utils.schedule_check_next_run_interval(current_date, last_run_date, schedule_pipeline_days_delta)
+######## Logging setup
+logger_name = __name__
+logging_config.root_config()
+log = logging_config.create_logger(logger_name)    
 
-######
-from airflow.decorators import dag, task
+######## Random state 
+RANDOM_STATE = 19
+np.random.seed(RANDOM_STATE)
+
+def check_schedule_interval_permitted(data_interval_end: date = None, dag_run = None, **kwargs) -> bool:
+    """
+    Проверка что прошло достаточно времени, чтобы запустить новый пайплайн обучения - должно пройти 10 дней от предыдущего успешного запуска
+    """
+    log.debug(f'check_schedule_interval() data_interval_end = {data_interval_end}, dag_run = {dag_run}')
+
+    #airflow_context = get_current_context()
+    #ata_interval_end = airflow_context['data_interval_end']
+    #dag_run = airflow_context['dag_run']
+
+    current_date = data_interval_end
+
+    # 1. находим предыдущий успешный запуск
+    prev_run = dag_run.get_previous_dagrun(state="success")
+
+    # 2. Если это самый первый запуск пайплайна, то сравнивать не с чем — разрешаем запуск
+    if not prev_run:
+        log.debug("No previous runs found - it is first - run permitted")
+        return True
+
+    # 3. Считаем разницу во времени от предыдущего успешного запуска
+    last_run_date = prev_run.data_interval_end
+    days_past = (current_date - last_run_date).days
+    
+    current_run_permitted = pipeline_utils.schedule_check_next_run_interval(current_date, last_run_date, schedule_pipeline_days_delta)
+
+    log.debug(f'current run logical date (data_interval_end): {current_date}')
+    log.debug(f'previous success run date: {last_run_date}')
+    log.debug(f'days delta: {days_past})')
+    log.debug(f'run permitted: {current_run_permitted}')
+
+    if not current_run_permitted:
+        error_msg = f"skip this run: past [{days_past}] days, but should be 10"
+        log.warning(error_msg)
+        
+        raise False
+
+    log.debug("Run permitted - start pipeline ...")
+    return True
 
 @dag(
     dag_id="my-recsys-pipeline",
     description="execute tasks for learning recomendation system ml-model, generate recomendations and deploy results to production",
-    start_date=date(2015,8,26),
+    start_date=datetime(2015,8,26),
+    #start_date=datetime(2026,8,26),
     schedule=timedelta(days=10),
+    max_active_runs=1, # чтобы не запускать параллельно несколько задач (если нагонять прошлое Catchup = True)
+    #end_date=datetime(2015,9,26),
+    end_date=datetime(2026,9,26),
     catchup=False,
     tags=['mle-study'])
 def run_pipeline():
-    log.debug('run_pipeline()')
-
+    
+    check_interval = ShortCircuitOperator(
+        task_id="check_schedule_interval",
+        python_callable=check_schedule_interval_permitted,
+    )
+        
     @task
-    def dummy_test():
-        step_dummy_test.step_execute(current_date)
+    def dummy_test(data_interval_end: datetime = None):
+        step_dummy_test.step_execute(data_interval_end.date())
     
     #step_extract_new_data.step_execute(current_date)
     #step_clean_data.step_execute(current_date)
@@ -129,4 +178,8 @@ def run_pipeline():
     #step_rank_generate.step_execute(current_date)
     #step_release_model.step_execute(current_date)    
 
-run_pipeline()
+    # Execute pipeline
+
+    check_interval >> dummy_test()
+
+ml_pipeline = run_pipeline()

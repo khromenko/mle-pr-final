@@ -12,6 +12,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
 
 # вернем обратно
 USER airflow
+
 COPY airflow_requirements.txt ./tmp/requirements.txt
 RUN pip install -U pip
 RUN pip install -r ./tmp/requirements.txt

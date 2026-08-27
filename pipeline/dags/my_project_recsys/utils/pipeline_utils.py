@@ -73,15 +73,19 @@ class DatasetName(Enum):
 # признаки для ранжирования
 rank_feature_cols = ['score_als', 'score_content', 'score_popular', 'cat_level',	'cat_items_count']
 
-def schedule_get_current_run_date() -> date:
+def fake_schedule_get_current_run_date() -> date:
     '''
-    Имитация текущей даты запуска
+    Имитация текущей даты запуска.
+    
+    Не применять вместе с Airflow, только для локального тестирования
     '''
     return date(2015, 8, 26)
 
-def schedule_get_last_run_date() -> date:
+def fake_schedule_get_last_run_date() -> date:
     '''
-    Имитация предыдущей дата выполнения пайплайна
+    Имитация предыдущей дата выполнения пайплайна.
+    
+    Не применять вместе с Airflow, только для локального тестирования.
     '''
     return date(2015, 8, 16)
 

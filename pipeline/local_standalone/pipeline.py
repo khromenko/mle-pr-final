@@ -78,8 +78,8 @@ np.random.seed(RANDOM_STATE)
 # интервал времени для повторного запуска пайплайна
 schedule_pipeline_days_delta = 10
 
-last_run_date = pipeline_utils.schedule_get_last_run_date()
-current_date = pipeline_utils.schedule_get_current_run_date()
+last_run_date = pipeline_utils.fake_schedule_get_last_run_date()
+current_date = pipeline_utils.fake_schedule_get_current_run_date()
 current_run_permitted = pipeline_utils.schedule_check_next_run_interval(current_date, last_run_date, schedule_pipeline_days_delta)
 
 ######

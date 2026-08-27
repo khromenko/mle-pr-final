@@ -416,7 +416,8 @@ P.S. для справки - настройки модулей для тести
 Варианты запуска
     - ручной запуск (без Airflow) (предварительно раскометировать нужные этапы в `pipeline.py`)
         ```
-        python -m pipeline.local_standalone.pipeline
+        cd pipeline
+        python -m local_standalone.pipeline
         ```
 
         - чтобы не было конфликтов путей и все модули во всех окружениях (vscode + terminal + jupiter + Airflow) друг друга видели необходимо дополнительно настроить VS Code и Jupiter Notebook
@@ -474,3 +475,23 @@ P.S. для справки - настройки модулей для тести
 - запуск 
     - docker compose build
     - docker compose up
+
+- настройка логирования
+    - `chmod 644 ./plugins/airflow_local_settings.py`
+    - `chmod 755 ./plugins`
+
+- так как даты запуска в 2015 уже в прошлом, расписание не сработает, необходимо вручную запустить задачи
+    - для первого запуска переобучения
+    ```
+    docker compose run --rm airflow-cli dags backfill \
+        --start-date 2015-08-16 \
+        --end-date 2015-08-26 \
+        --max-active-runs 1 \
+        my-recsys-pipeline
+    ```
+    
+    Или запустить одну задачу
+    ```
+    docker compose run --rm airflow-cli dags trigger my-recsys-pipeline -e 2015-08-26
+
+    ```
