@@ -1,2 +1,4 @@
 artifacts/
 utils/
+local_standalone/
+steps/

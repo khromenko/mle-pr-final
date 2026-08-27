@@ -44,25 +44,11 @@ import numpy as np
 from datetime import date, datetime, timedelta
 
 # local imports
+from pipeline.steps import step_clean_data, step_extract_new_data, step_filter_candidates_als, step_generate_candidates_als, step_generate_candidates_content_execute, step_generate_candidates_content_prepare, step_generate_candidates_top_popular, step_generate_rank_features, step_generate_similar_als, step_rank_generate, step_rank_metrics, step_rank_quality_gate, step_rank_train, step_release_model, step_transform_data
 from pipeline.utils import logging_config
 from pipeline.utils import pipeline_utils
-from pipeline.plugins.steps import (
-    step_dummy_test, 
-    step_extract_new_data, 
-    step_clean_data, 
-    step_transform_data,
-    step_generate_candidates_als, 
-    step_filter_candidates_als, 
-    step_generate_similar_als, 
-    step_generate_candidates_content_prepare, 
-    step_generate_candidates_content_execute, 
-    step_generate_candidates_top_popular, 
-    step_generate_rank_features, 
-    step_rank_train, 
-    step_rank_metrics, 
-    step_rank_quality_gate, 
-    step_rank_generate, 
-    step_release_model
+from pipeline.steps import (
+    step_dummy_test
 )
 
 ######## Logging setup
