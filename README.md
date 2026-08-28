@@ -393,7 +393,37 @@ P.S. для справки - настройки модулей для тести
 - запуск пайплайна на периодической основе 2 раз в неделю
 - загружаем данные по временному окну в 90 дней от "текущего момента" (даты запуска)
 
-Сделать символьную ссылку из pipeline/artifacts/data/source/initial на data/initial
+Загрузка данных 
+- источником данных является набор csv-файлов, который расположен в директории `data/initial` - на этих данных выполнен EDA и первичная разработка модели
+- для работы пайплайна на этапе Stage.EXTRACT необходимо вытаскивать "новые" данные из этого источника согласно текущему временному окну (эмуляция течения времени в прошлом)
+- чтобы пайплайн получил доступ к этим файлам (находясь в своем хранилище) необходимо пробросить volume к этой директории - см. docker-compose
+    
+    - чтобы для пайплайна все выглядело локально в одной директории, создана символьная ссылка
+        - `ln -sv "${PWD}/data/initial" "${PWD}/pipeline/artifacts/data/source/initial_mirror"`
+
+    - проброс volume - директория изнутри pipeline, чтобы docker-compose увидел
+    - `${AIRFLOW_PROJ_DIR:-.}/artifacts/data/source/initial_mirror:/opt/airflow/data/initial`
+
+    - должно быть соблюдено одинаковость путей `data/initial` на хосте и `data/initial` в докере
+    
+    - дла удаления символьной ссылки выполнить команду
+        - `unlink pipeline/artifacts/data/source/initial_mirror`
+    
+
+Описание релизного процесса
+    - публикация (релиз) выполняется на этапе - Stage.RELEASE_MODEL - данные модели "развертываются" в хранилище API-онлайн-сервис:
+    - для того чтобы это работало также в Airflow Docker, необходимо прописать volume с таким же путем, для этого создается локальное зеркало внутри директории этапа пайплайна
+        - `data_recsys_mirror` (полный путь в пайплайне - `pipeline/artifacts/data/release_model/data_recsys_mirror`) 
+        
+        - создание символьной ссылки
+            - `ln -sv "${PWD}/data/recsys" "${PWD}/pipeline/artifacts/data/release_model/data_recsys_mirror"`
+
+        - добавление volume в докере
+            - ${AIRFLOW_PROJ_DIR:-.}/artifacts/data/release_model/data_recsys_mirror:/opt/airflow/data/recsys
+    
+        - дла удаления символьной ссылки выполнить команду
+            - `unlink pipeline/artifacts/data/release_model/data_recsys_mirror
+
 
 Шаги пайплайна
     - EXTRACT - извлечение новой порции исторических данных со сдвигом временного окна
@@ -459,7 +489,8 @@ P.S. для справки - настройки модулей для тести
     -/logs 
         - логи пайплайна
         - логи Airflow
-    -/plugins - плагины Airflow (не используется)
+    -/plugins - плагины Airflow
+        - airflow_local_settings.py - настройки логирования пайплайна в отдельный файл
     -/config - конфиги Airflow (не используется)
 
 - cохранить AIRFLOW_UID в файл .env
@@ -467,13 +498,10 @@ P.S. для справки - настройки модулей для тести
 	``` 
     echo -e "\nAIRFLOW_UID=$(id -u)" >> .env        
     ```
-    - так как .env нужен для локального запуска, то для запуска Airflow через docker compose делаем копию .env внутри ./pipeline
-
-- также копируем requirements.txt в ./pipeline/requirements.txt для запуска Airflow
-    ```
-    cp ./requirements.txt ./pipeline/requirements.txt
-    cp ./.env ./pipeline/.env
-    ```
+- переносим конфигурационные файлы
+    - /pipeline/airflow_requirements - зависимости при установке докер-образа (фактически являются копией `pipeline_requirements.txt`)
+    - /pipeline/.env - копия .env для запуска Airflow через docker compose (с возможности адаптации под пайплайн в airflow докер контейнере)
+    
 - запуск 
     - docker compose build
     - docker compose up
@@ -482,18 +510,24 @@ P.S. для справки - настройки модулей для тести
     - `chmod 644 ./plugins/airflow_local_settings.py`
     - `chmod 755 ./plugins`
 
-- так как даты запуска в 2015 уже в прошлом, расписание не сработает, необходимо вручную запустить задачи
-    - для первого запуска переобучения
-    ```
-    docker compose run --rm airflow-cli dags backfill \
-        --start-date 2015-08-16 \
-        --end-date 2015-08-26 \
-        --max-active-runs 1 \
-        my-recsys-pipeline
-    ```
+- так как даты запуска в 2015 уже в прошлом, расписание/шедулер не сработает, для эмуляции периодических процессов необходимо вручную через CLI запустить DAG на нужную дату в прошлом
+    - для 1-ого запуска переобучения - целевой диапазон `10 дней` с `2015-08-16` по `2015-08-26` - то есть дата выполнения = `2015-08-26`
     
-    Или запустить одну задачу
+    Запустить задачу:
     ```
     docker compose run --rm airflow-cli dags trigger my-recsys-pipeline -e 2015-08-26
 
+    ```
+    # execute specific step
+    #docker compose run --rm airflow-cli dags trigger my-recsys-pipeline extract_new_data -e 2015-09-05 
+    docker compose run --rm airflow-cli tasks clear -e 2015-08-26 -s 2015-08-26 -t extract_new_data my-recsys-pipeline
+    
+    2-ой цикл - запустить через 10 дней - 2015-09-05
+    ```
+    docker compose run --rm airflow-cli dags trigger my-recsys-pipeline -e 2015-09-05 
+    ```
+
+    3-ий цикл - запустить через 10 дней - 2015-09-15
+    ```
+    docker compose run --rm airflow-cli dags trigger my-recsys-pipeline -e 2015-09-15
     ```

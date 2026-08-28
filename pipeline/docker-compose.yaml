@@ -90,10 +90,15 @@ x-airflow-common:
     - ${AIRFLOW_PROJ_DIR:-.}/config:/opt/airflow/config
     - ${AIRFLOW_PROJ_DIR:-.}/plugins:/opt/airflow/plugins
     
-    # add artifacts data mount
+    # add pipeline artifacts data mount
     - ${AIRFLOW_PROJ_DIR:-.}/artifacts:/opt/airflow/artifacts
-    - ${AIRFLOW_PROJ_DIR:-.}/artifacts/data/source/initial:/opt/airflow/data/initial
-                            
+
+    # initial data mount
+    - ${AIRFLOW_PROJ_DIR:-.}/artifacts/data/source/initial_mirror:/opt/airflow/data/initial
+
+    # online service release data mount
+    - ${AIRFLOW_PROJ_DIR:-.}/artifacts/data/release_model/data_recsys_mirror:/opt/airflow/data/recsys
+    
     # add .env to be available for dotenv
     - ${AIRFLOW_PROJ_DIR:-.}/.env:/opt/airflow/.env
 

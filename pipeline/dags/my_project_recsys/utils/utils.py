@@ -4,9 +4,9 @@ import os
 import matplotlib.pyplot as plt
 import matplotlib.figure as figure
 import seaborn as sns
-import typing
+from typing import Union, Tuple, Literal
 
-def _get_path(env_name: str):
+def _get_path(env_name: str, make_dir: bool = True):
     '''
     Получение пути файлов из переменных окружения и проверка наличия директории 
     '''
@@ -16,8 +16,9 @@ def _get_path(env_name: str):
     if path is None:
         raise Exception(f'Env var [{env_name}] is not set, check .env file')
     
-    os.makedirs(path, exist_ok=True)
-
+    if make_dir:
+        os.makedirs(path, exist_ok=True)
+    
     return path 
 
 def _get_param(env_name: str):
@@ -83,7 +84,7 @@ def load_categories_dataset_initial() -> pd.DataFrame:
     categories_df = pd.read_csv(f'{data_path}/category_tree.csv')
     return categories_df 
 
-def load_item_parts_datasets_initial():
+def load_item_parts_datasets_initial() -> Tuple[pd.DataFrame, pd.DataFrame]:
     '''
     Загрузка начальных датасетов 2-х частей свойств объектов (item_properties_part1.csv, item_properties_part2.csv) - см. $DATA_PATH_INITIAL
     '''
@@ -252,7 +253,7 @@ def property_values_drop_duplicates(items_props_df: pd.DataFrame) -> pd.DataFram
     items_props_df_cleaned = items_props_df.drop_duplicates(subset=['itemid', 'property', 'value'])
     return items_props_df_cleaned
 
-def property_extract_item_property(items_props_df: pd.DataFrame, prop: typing.Literal['categoryid', 'available']) -> pd.DataFrame:
+def property_extract_item_property(items_props_df: pd.DataFrame, prop: Literal['categoryid', 'available']) -> pd.DataFrame:
     '''
     Вытаскивание и преобразование свойства `'categoryid' | 'available'` в отдельный признак объекта для компактного представления историчности данного признака
     '''
@@ -373,7 +374,7 @@ def events_remove_bad_items(events_df: pd.DataFrame, items_props_df: pd.DataFram
     events_cleaned = events_df[events_df['itemid'].isin(items_props_df['itemid'])]
     return events_cleaned
 
-def events_convert_to_wide_form(events_df: pd.DataFrame, by: typing.Literal['user','item'] = 'user') -> pd.DataFrame:
+def events_convert_to_wide_form(events_df: pd.DataFrame, by: Literal['user','item'] = 'user') -> pd.DataFrame:
     '''
     convert events df to a wide form with event type as a separate column and value as events count per date,
     this is pivot table for events grouped with 'by' argument (user or item)

@@ -177,26 +177,74 @@ def run_pipeline():
     def generate_candidates_als(data_interval_end: datetime = None):
         step_generate_candidates_als.step_execute(data_interval_end.date())
         
-    #step_filter_candidates_als.step_execute(current_date)
-    #step_generate_similar_als.step_execute(current_date)
-    #step_generate_candidates_content_prepare.step_execute(current_date)
-    #step_generate_candidates_content_execute.step_execute(current_date)
-    #step_generate_candidates_top_popular.step_execute(current_date)
-    #step_generate_rank_features.step_execute(current_date)
-    #step_rank_train.step_execute(current_date)
-    #step_rank_metrics.step_execute(current_date)
-    #step_rank_quality_gate.step_execute(current_date)
-    #step_rank_generate.step_execute(current_date)
-    #step_release_model.step_execute(current_date)    
+    @task
+    def filter_candidates_als(data_interval_end: datetime = None):
+        step_filter_candidates_als.step_execute(data_interval_end.date())
 
+    @task
+    def generate_similar_als(data_interval_end: datetime = None):
+        step_generate_similar_als.step_execute(data_interval_end.date())
+
+    @task
+    def generate_candidates_content_prepare(data_interval_end: datetime = None):
+        step_generate_candidates_content_prepare.step_execute(data_interval_end.date())
+
+    @task
+    def generate_candidates_content_execute(data_interval_end: datetime = None):
+        step_generate_candidates_content_execute.step_execute(data_interval_end.date())
+    
+    @task
+    def generate_candidates_top_popular(data_interval_end: datetime = None):
+        step_generate_candidates_top_popular.step_execute(data_interval_end.date())
+
+    @task
+    def generate_rank_features(data_interval_end: datetime = None):
+        step_generate_rank_features.step_execute(data_interval_end.date())
+
+    @task
+    def rank_train(data_interval_end: datetime = None):
+        step_rank_train.step_execute(data_interval_end.date())
+    
+    @task
+    def rank_metrics(data_interval_end: datetime = None):
+        step_rank_metrics.step_execute(data_interval_end.date())
+    
+   
+    def check_model_quality(data_interval_end: datetime = None) -> bool:
+        return step_rank_quality_gate.step_execute(data_interval_end.date())
+
+    rank_quality_gate = ShortCircuitOperator(
+        task_id="new_model_quality_gate",
+        python_callable=check_model_quality
+    )
+
+    @task
+    def rank_generate(data_interval_end: datetime = None):
+        step_rank_generate.step_execute(data_interval_end.date())    
+
+    @task
+    def release_model(data_interval_end: datetime = None):
+        step_release_model.step_execute(data_interval_end.date())    
+        
     # Execute pipeline
 
-    (check_interval >> 
-        #dummy_test() >> 
-        extract_new_data() >> 
-        clean_data() >> 
-        transform_data() >> 
-        generate_candidates_als()
+    (check_interval 
+        #>> dummy_test() 
+        >> extract_new_data() 
+        >> clean_data() 
+        >> transform_data() 
+        >> generate_candidates_als()
+        >> filter_candidates_als()
+        >> generate_similar_als()
+        >> generate_candidates_content_prepare()
+        >> generate_candidates_content_execute()
+        >> generate_candidates_top_popular()
+        >> generate_rank_features()
+        >> rank_train()
+        >> rank_metrics()
+        >> rank_quality_gate
+        >> rank_generate()
+        >> release_model()
     )
 
 ml_pipeline = run_pipeline()

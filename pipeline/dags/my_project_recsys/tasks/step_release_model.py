@@ -13,10 +13,14 @@
     - [TODO] сохраняем в запуске Mlflow
     - фиксируем итоги в манифесте (manifest.json) - какие файлы данных сформированы, на каком этапе и куда записаны
 
-- обновление модели
+- [TODO] обновление модели
     - сохраняем версию модели в запуске Mlflow
     - обновляем статус на Production
 
+- актуализация метаданных для Stage.RANK_QUALITY_GATE 
+    - прошлый `approval_result.json` переименовываем в `approval_result_prev_{current_date}.json`
+    - актуальный `approval_result_new.json` переименовываем в `approval_result.json`
+    
 Результирующие файлы:
 - manifest.json - [новый] итоговый манифест релеза датасетов с рекомендациями и моделью
 
@@ -29,9 +33,8 @@
 
 """
 
+import os
 from datetime import date
-import numpy as np
-import pandas as pd
 import polars as pl
 
 # local imports
@@ -58,7 +61,7 @@ def step_execute(current_date: date):
 
     release_datasets(current_date)
     release_mlflow_model()
-
+    update_metadata(current_date)
 
 def release_datasets(current_date: date):
     '''
@@ -67,26 +70,22 @@ def release_datasets(current_date: date):
     log.debug('release_datasets()')
 
     #  настройки хранилища сервиса рекомендаций (см .env-файл)
-    # APP_ML_MODEL_PATH_RECOMMENDATIONS_PERSONAL = data/recsys/recommendations_personal.parquet
-    # APP_ML_MODEL_PATH_TOP_100_POPULAR_RECOMMENDATIONS = data/recsys/top_100_popular_recommendations.parquet
-    # APP_CONTENT_PATH_SIMILAR_RECOMMENDATIONS=data/recsys/similar_recommendations.parquet
-
-    path_personal = utils._get_param('APP_ML_MODEL_PATH_RECOMMENDATIONS_PERSONAL')
-    path_top_popular = utils._get_param('APP_ML_MODEL_PATH_TOP_100_POPULAR_RECOMMENDATIONS')
-    path_similar = utils._get_param('APP_CONTENT_PATH_SIMILAR_RECOMMENDATIONS')
+    service_storage_path = utils._get_param('ML_DATA_PATH_RELEASE_SERVICE_STORAGE')
 
     # формируем манифест
     data_config = [
-        (DatasetName.RECOMMENDATIONS_PERSONAL, Stage.RANK_GENERATE, path_personal),
-        (DatasetName.TOP_100_POPULAR_RECOMMENDATIONS, Stage.GENERATE_CANDIDATES_TOP_100_POPULAR, path_top_popular),
-        (DatasetName.SIMILAR_RECOMMENDATIONS, Stage.GENERATE_SIMILAR_ITEMS, path_similar),
+        (DatasetName.RECOMMENDATIONS_PERSONAL, Stage.RANK_GENERATE),
+        (DatasetName.TOP_100_POPULAR_RECOMMENDATIONS, Stage.GENERATE_CANDIDATES_TOP_100_POPULAR),
+        (DatasetName.SIMILAR_RECOMMENDATIONS, Stage.GENERATE_SIMILAR_ITEMS),
     ]
 
     manifest = []
-    for (name,src,dst) in data_config:
+    for (name,src) in data_config:
         # загружаем файл
         lf = pipeline_utils.data_load_pl_dataset(src, name, current_date)   
         
+        dst =f'{service_storage_path}/{name.value}.parquet'
+
         # сохраняем файл
         lf.sink_parquet(f'{dst}')
 
@@ -108,5 +107,21 @@ def release_mlflow_model():
     '''
     Публикация версии модели в Mlflow и присвоение ей статуса Production
     '''
-    
     #[TODO]
+
+def update_metadata(current_date: date):
+    '''
+    Актуализация метаданных для Stage.RANK_QUALITY_GATE 
+    - прошлый `approval_result.json` переименовываем в `approval_result_prev_{current_date}.json`
+    - актуальный `approval_result_new.json` переименовываем в `approval_result.json`    
+    '''
+    log.debug('update_metadata()')
+
+    quality_gate_path = pipeline_utils.data_get_current_storage_directory(Stage.RANK_QUALITY_GATE, current_date=None)
+    
+    # старый файл помечаем как прошлый с меткой текущей даты
+    os.rename(src=f'{quality_gate_path}/approval_result.json', dst=f'{quality_gate_path}/approval_result_prev_{current_date.isoformat()}.json')
+    
+    # новый файл делаем текущим
+    os.rename(src=f'{quality_gate_path}/approval_result_new.json', dst=f'{quality_gate_path}/approval_result.json')
+    

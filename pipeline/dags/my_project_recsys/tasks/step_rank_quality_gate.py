@@ -34,7 +34,7 @@ log = logging_config.create_logger(__name__)
 PREV_STAGE = Stage.RANK_METRICS
 CURRENT_STAGE = Stage.RANK_QUALITY_GATE
 
-def step_execute(current_date: date):
+def step_execute(current_date: date) -> bool:
     log.debug(f'------ {CURRENT_STAGE}: start step execution, current_date = {current_date}')
 
     # метрики текущего пайплайна
@@ -49,10 +49,10 @@ def step_execute(current_date: date):
     downgrade = ndcg_delta > 0
     release_approved = ndcg_delta <= 0.05
     
-    log.debug(f'ndcg@10 current = {ndcg_current}, previous = {ndcg_previous}, {"downgrade" if downgrade else "upgrade"} = {100*abs(ndcg_delta):.2}%')
+    log.debug(f'ndcg@10 current = {ndcg_current:.6}, previous = {ndcg_previous:.6}, {"downgrade" if downgrade else "upgrade"} = {100*abs(ndcg_delta):.2}%, release_approved = {release_approved}')
 
-    if ~release_approved:
-        log.warning(f'ndcg@10 approval = downgrade more than 5% - model will not be released (gate pass = {~release_approved})')
+    if not release_approved:
+        log.warning(f'ndcg@10 approval = downgrade more than 5% - model will not be released (gate pass = {release_approved})')
     else:
         log.info(f'ndcg@10 approval = quality is stable - model approved for release (gate pass = {release_approved})')
 
@@ -75,3 +75,5 @@ def step_execute(current_date: date):
     # удаление прошлого протокола необходимо выполнить после успешного внедрения модели
     if release_approved:
         pipeline_utils.data_save_json(CURRENT_STAGE, approval_result, 'approval_result_new', None)  
+    
+    return release_approved

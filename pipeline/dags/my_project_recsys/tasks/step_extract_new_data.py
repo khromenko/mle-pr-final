@@ -26,7 +26,7 @@
     - /artifacts - хранения всех артефактов пайплайна
         - /data - хранения данных
             - /source - источники данных
-                - /initial - исходный источник данных - ссылка на data/initial
+                - /initial_mirror - исходный источник данных - ссылка на data/initial
                     - category_tree.csv
                     - events.csv
                     - item_properties_part1.csv
