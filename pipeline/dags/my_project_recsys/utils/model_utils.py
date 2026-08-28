@@ -598,6 +598,23 @@ def gather_metrics_for_recomendations(events_test: pd.DataFrame, events_train: p
     }
     return metrics
 
+def save_json_artifact(dict_data: dict, name: str): 
+    '''
+    Save dict artifact to json-file as a modeling result in $DATA_PATH_MODEL/{name}.json file
+    '''
+
+    path = _get_data_path_model()
+    _dump_json(dict_data, path, name)
+
+def load_model_metrics_artifact(name: str) -> dict: 
+    '''
+    Load dict artifact from json-file as a modeling result in $DATA_PATH_MODEL/{name}.json file
+    '''
+    path = _get_data_path_model()
+    dict_data = _load_json(path, name)
+    
+    return dict_data
+
 def get_top_100_popular_items(events_df: pd.DataFrame) -> pd.DataFrame:
     '''
     Get top 100 popular items counted by add-to-cart events sorted from max value descending
