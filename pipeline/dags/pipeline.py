@@ -143,7 +143,6 @@ def check_schedule_interval_permitted(data_interval_end: date = None, dag_run = 
     dag_id="my-recsys-pipeline",
     description="execute tasks for learning recomendation system ml-model, generate recomendations and deploy results to production",
     start_date=datetime(2015,8,16),
-    #start_date=datetime(2026,8,26),
     schedule=timedelta(days=10),
     max_active_runs=1, # чтобы не запускать параллельно несколько задач (если нагонять прошлое Catchup = True)
     #end_date=datetime(2015,9,26),

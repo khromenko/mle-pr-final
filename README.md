@@ -218,25 +218,9 @@
         - requests==2.31.0 - обработчик http-запросов
         - pytest - тестирование сервиса
 
-    - Запуск пайплайна               
-        - скопировать зависимости для пайплайна в директорию `pipeline` для установки в докере
-        ```
-        cp pipeline_requirements.txt pipeline/airflow_requirements.txt
-        ```
-        - исправить проблемные зависимости при старте Airflow в файле `pipeline/airflow_requirements.txt`
-            - numpy==1.26.2
+    - Запуск пайплайна Airflow            
+        - apache-airflow==2.7.3 (при установке желательно учесть ограничения airflow_constraints.txt)
         
-        - запуск Airflow через докер выполнять из директории pipeline
-        ```
-        docker compose build
-        docker compose up
-        ```
-
-# Airflow
-    - пайплайн подготовки данных
-
-# DVC
-    - управление версиями датасетов
 
 # MLflow
     - логирование экспериментов и артефакторв
@@ -389,43 +373,19 @@ P.S. для справки - настройки модулей для тести
     ```    
 # Пайплайн обновления модели
 
-Расписание
-- запуск пайплайна на периодической основе 2 раз в неделю
-- загружаем данные по временному окну в 90 дней от "текущего момента" (даты запуска)
+## Расписание
+- запуск пайплайна должен выполняться на периодической основе через каждые 10 дней
+- загружаем данные по временному окну согласно схеме:
+    - пусть T - текущая логическая дата запуска на момент в прошлом
+    - проверяется, что T отстоит от прошлой даты ровно на 10 дней (достаточный период дообучения)
+    - T1 = T-15 - точка разделения train/test данных для кандидатов, делится на два этапа
+        - [T-5, T) - 5 дней - период валидации модели ранжирования
+        - [T-15, T-5) - 10 дней период обучения модели ранжирования
+    - T2 = T1-90 - период обучения кандидатов
 
-Загрузка данных 
-- источником данных является набор csv-файлов, который расположен в директории `data/initial` - на этих данных выполнен EDA и первичная разработка модели
-- для работы пайплайна на этапе Stage.EXTRACT необходимо вытаскивать "новые" данные из этого источника согласно текущему временному окну (эмуляция течения времени в прошлом)
-- чтобы пайплайн получил доступ к этим файлам (находясь в своем хранилище) необходимо пробросить volume к этой директории - см. docker-compose
-    
-    - чтобы для пайплайна все выглядело локально в одной директории, создана символьная ссылка
-        - `ln -sv "${PWD}/data/initial" "${PWD}/pipeline/artifacts/data/source/initial_mirror"`
-
-    - проброс volume - директория изнутри pipeline, чтобы docker-compose увидел
-    - `${AIRFLOW_PROJ_DIR:-.}/artifacts/data/source/initial_mirror:/opt/airflow/data/initial`
-
-    - должно быть соблюдено одинаковость путей `data/initial` на хосте и `data/initial` в докере
-    
-    - дла удаления символьной ссылки выполнить команду
-        - `unlink pipeline/artifacts/data/source/initial_mirror`
-    
-
-Описание релизного процесса
-    - публикация (релиз) выполняется на этапе - Stage.RELEASE_MODEL - данные модели "развертываются" в хранилище API-онлайн-сервис:
-    - для того чтобы это работало также в Airflow Docker, необходимо прописать volume с таким же путем, для этого создается локальное зеркало внутри директории этапа пайплайна
-        - `data_recsys_mirror` (полный путь в пайплайне - `pipeline/artifacts/data/release_model/data_recsys_mirror`) 
-        
-        - создание символьной ссылки
-            - `ln -sv "${PWD}/data/recsys" "${PWD}/pipeline/artifacts/data/release_model/data_recsys_mirror"`
-
-        - добавление volume в докере
-            - ${AIRFLOW_PROJ_DIR:-.}/artifacts/data/release_model/data_recsys_mirror:/opt/airflow/data/recsys
-    
-        - дла удаления символьной ссылки выполнить команду
-            - `unlink pipeline/artifacts/data/release_model/data_recsys_mirror
-
-
-Шаги пайплайна
+## Этапы пайплайна
+- check_schedule_interval - (ShortCircuitOperator) проверка соблюдения условия расписания запуска пайплайна
+- шаги пайплайна
     - EXTRACT - извлечение новой порции исторических данных со сдвигом временного окна
     - CLEAN - очистка данных
     - TRANSFORM - трансформация данных для подготовки модели
@@ -438,89 +398,146 @@ P.S. для справки - настройки модулей для тести
     - GENERATE_RANK_FEATURES - генерация признаков для ранжирования кандидатов
     - RANK_TRAIN - обучение модели ранжирования рекомендаций
     - RANK_METRICS - сбор метрик модели ранжирования рекомендаций
-    - RANK_QUALITY_GATE - принятие решение о внедрении модели на основе полученных метрик
+
+- RANK_QUALITY_GATE - (ShortCircuitOperator) принятие решение о внедрении модели на основе полученных метрик
+- шаги пайплайна
     - RANK_GENERATE - подготовка финальных рекомендаци (ранжирование на новой модели)
     - RELEASE_MODEL - внедрение модели в продакшен
 
-Рабочая директория 
-    - ./pipeline
+## Варианты запуска
 
-Варианты запуска
-    - ручной запуск (без Airflow) (предварительно раскометировать нужные этапы в `pipeline.py`)
-        ```
-        cd pipeline
-        python -m local_standalone.pipeline
-        ```
+Рабочая директория пайплана (для запуска Airflow Docker) - `./pipeline`
 
-        - чтобы не было конфликтов путей и все модули во всех окружениях (vscode + terminal + jupiter + Airflow) друг друга видели необходимо дополнительно настроить VS Code и Jupiter Notebook
-            - в .env файле прописать 
-                - `PYTHONPATH=~/mle_projects/sprint-6-final-project/mle-pr-final/pipeline/dags`
-            
-            - .vscode/settings.json добавить или создать
-                ```
-                {
-                    "python.envFile": "${workspaceFolder}/.env",
-                    "python.analysis.extraPaths": [
-                        "${workspaceFolder}/pipeline/dags"
-                    ],
-                    "terminal.integrated.env.linux": {
-                        "PYTHONPATH": "${workspaceFolder}:${workspaceFolder}/pipeline/dags"
-                    }
+Поддерживается два варианты работы пайплайна :
+- в ручном режиме через терминал - позволяет выполнить всю механику не использую Airflow (может потребоваться для отладки и для выполнения этапов, критичных по памяти, когда требуется больше чем доступно, при работе Airflow)
+
+- под управлением Airflow (в Docker контейнере)
+
+
+- ручной запуск (без Airflow) (предварительно раскометировать нужные этапы в `local_standalone.pipeline.py`)
+    
+    ```
+    cd pipeline
+    python -m local_standalone.pipeline
+    ```
+
+    - чтобы не было конфликтов путей и все модули во всех окружениях (vscode + terminal + jupiter + Airflow) друг друга видели необходимо дополнительно настроить VS Code и Jupiter Notebook
+        - в .env файле прописать 
+            - `PYTHONPATH=~/mle_projects/sprint-6-final-project/mle-pr-final/pipeline/dags`
+        
+        - .vscode/settings.json добавить или создать
+            ```
+            {
+                "python.envFile": "${workspaceFolder}/.env",
+                "python.analysis.extraPaths": [
+                    "${workspaceFolder}/pipeline/dags"
+                ],
+                "terminal.integrated.env.linux": {
+                    "PYTHONPATH": "${workspaceFolder}:${workspaceFolder}/pipeline/dags"
                 }
-                ```
-            - при работе в jupiter notebook в самом начале также подключается python path
-                ```
-                # подключаем пути из pipeline/dags, так как это самостельный корень для Airflow
-                project_root = "/home/mle-user/mle_projects/sprint-6-final-project/mle-pr-final"
-                sys.path.insert(1, os.path.join(project_root, "pipeline/dags"))
-                ```
+            }
+            ```
+        - при работе в jupiter notebook в самом начале также подключается python path
+            ```
+            # подключаем пути из pipeline/dags, так как это самостельный корень для Airflow
+            project_root = "/home/mle-user/mle_projects/sprint-6-final-project/mle-pr-final"
+            sys.path.insert(1, os.path.join(project_root, "pipeline/dags"))
+            ```
 
-    - запуск через Airflow 
-        - директория `pipeline/dags` является корневой для работы внутри Airflow
-        - DAG описан в `pipeline/dags/pipeline.py`        
+- запуск через Airflow 
+    - директория `pipeline/dags` является корневой для работы внутри Airflow (в контейнере)
+    - DAG описан в `pipeline/dags/pipeline.py`        
 
-Настройка Airflow    
-- рабочие директории
-    -/dags
-        - pipeline.py - главный DAG запуска пайплайн
-        - /my_project_recsys - отдельная директория, чтобы сохранить все вспомогательные файлы и не мешать самому Airflow
-            - /tasks - этапы (задачи) работы конвейера
-            - /utils - вспомогательные python-утилиты (скрипты/модули)
-    -/logs 
-        - логи пайплайна
-        - логи Airflow
-    -/plugins - плагины Airflow
-        - airflow_local_settings.py - настройки логирования пайплайна в отдельный файл
-    -/config - конфиги Airflow (не используется)
+## Загрузка данных 
+- источником данных является набор csv-файлов, который расположен в директории `data/initial` - на этих данных выполнен EDA и первичная разработка модели
+- для работы пайплайна на этапе Stage.EXTRACT необходимо вытаскивать "новые" данные из этого источника согласно текущему временному окну (эмуляция течения времени в прошлом)
+- чтобы пайплайн получил доступ к этим файлам (находясь в своем хранилище) необходимо пробросить volume к этой директории - см. docker-compose
+    
+    - чтобы для пайплайна все выглядело локально в одной директории, создана символьная ссылка
+        ```
+        ln -sv "${PWD}/data/initial" "${PWD}/pipeline/artifacts/data/source/initial_mirror"
+        ```
 
+    - проброс volume - директория изнутри pipeline, чтобы docker-compose увидел директорию
+        ```
+        ${AIRFLOW_PROJ_DIR:-.}/artifacts/data/source/initial_mirror:/opt/airflow/data/initial
+        ```
+
+    - должно быть соблюдено одинаковость путей `data/initial` на хосте и `data/initial` в докере
+    
+    - дла удаления символьной ссылки выполнить команду
+        - `unlink pipeline/artifacts/data/source/initial_mirror`
+## Релизный процесс новой модели
+- публикация (релиз) выполняется на этапе - Stage.RELEASE_MODEL - данные модели "развертываются" в хранилище API-онлайн-сервис
+- для того чтобы это работало как с вариантом локального запуска пайплайна , так и внутри Airflow Docker контейнере, необходимо прописать volume с таким же путем, для этого создается локальное зеркало внутри директории этапа пайплайна
+    - `data_recsys_mirror` (полный путь в пайплайне - `pipeline/artifacts/data/release_model/data_recsys_mirror`) 
+    
+    - создание символьной ссылки
+        - `ln -sv "${PWD}/data/recsys" "${PWD}/pipeline/artifacts/data/release_model/data_recsys_mirror"`
+
+    - добавление volume в докере
+        - ${AIRFLOW_PROJ_DIR:-.}/artifacts/data/release_model/data_recsys_mirror:/opt/airflow/data/recsys
+
+    - дла удаления символьной ссылки выполнить команду
+        - `unlink pipeline/artifacts/data/release_model/data_recsys_mirror
+
+
+## Настройка Airflow    
+Структура директорий
+- /dags
+    - pipeline.py - главный DAG запуска пайплайн
+    - /my_project_recsys - отдельная директория, чтобы сохранить все вспомогательные файлы и не мешать самому Airflow
+        - /tasks - этапы (задачи) работы конвейера
+        - /utils - вспомогательные python-утилиты (скрипты)
+- /logs 
+    - логи пайплайна
+    - логи Airflow
+- /plugins - плагины Airflow
+    - airflow_local_settings.py - настройки логирования пайплайна в отдельный файл
+- /config - конфиги Airflow (не используется)
+
+
+### Запуск Airflow
 - cохранить AIRFLOW_UID в файл .env
     - это необходимо для корректной работы Airflow при запуске
 	``` 
     echo -e "\nAIRFLOW_UID=$(id -u)" >> .env        
     ```
 - переносим конфигурационные файлы
-    - /pipeline/airflow_requirements - зависимости при установке докер-образа (фактически являются копией `pipeline_requirements.txt`)
-    - /pipeline/.env - копия .env для запуска Airflow через docker compose (с возможности адаптации под пайплайн в airflow докер контейнере)
+    - `pipeline/airflow_requirements` - зависимости при установке докер-образа (фактически являются копией `pipeline_requirements.txt`, который включает зависимости этапа разработки модели)
+    - `pipeline/.env` - копия .env для запуска Airflow через docker compose (с возможности адаптации под пайплайн в Airflow)
     
 - запуск 
-    - docker compose build
-    - docker compose up
+    ```
+    docker compose build
+    docker compose up
+    ```
+- остановка
+
+    ```
+    docker compose down
+    
+    # остановка с очисткой образов для пересоздания БД
+    # docker compose down --volume
+    ```
 
 - настройка логирования
-    - `chmod 644 ./plugins/airflow_local_settings.py`
-    - `chmod 755 ./plugins`
+    - настроено логирование пайплайн в отдельный файл - конфиги прописаны в `./plugins/airflow_local_settings.py`
+    - необходимо выдать права, чтобы был доступ из докера
+        ```
+        chmod 644 ./plugins/airflow_local_settings.py
+        chmod 755 ./plugins
+        ```
 
-- так как даты запуска в 2015 уже в прошлом, расписание/шедулер не сработает, для эмуляции периодических процессов необходимо вручную через CLI запустить DAG на нужную дату в прошлом
-    - для 1-ого запуска переобучения - целевой диапазон `10 дней` с `2015-08-16` по `2015-08-26` - то есть дата выполнения = `2015-08-26`
+## Запуск пайплайна в Airflow
+- так как даты запуска в 2015 уже в прошлом, расписание/шедулер не сработает (т.к. он подтягивает текущую дату)
+- для эмуляции периодических процессов необходимо вручную через CLI запустить DAG на нужную дату в прошлом
+    - для 1-ого запуска переобучения - целевой диапазон 10 дней с `2015-08-16` по `2015-08-26` - то есть дата выполнения = `2015-08-26`
     
     Запустить задачу:
     ```
     docker compose run --rm airflow-cli dags trigger my-recsys-pipeline -e 2015-08-26
-
     ```
-    # execute specific step
-    #docker compose run --rm airflow-cli dags trigger my-recsys-pipeline extract_new_data -e 2015-09-05 
-    docker compose run --rm airflow-cli tasks clear -e 2015-08-26 -s 2015-08-26 -t extract_new_data my-recsys-pipeline
     
     2-ой цикл - запустить через 10 дней - 2015-09-05
     ```
@@ -531,3 +548,9 @@ P.S. для справки - настройки модулей для тести
     ```
     docker compose run --rm airflow-cli dags trigger my-recsys-pipeline -e 2015-09-15
     ```
+
+## Результаты работы пайплана
+
+Пайплайн успешно выполны, все артефакты доступны под версией запуска в `pipeline/artifacts/data`.
+
+Скриншоты выполнения и результаты сохранены в директории проекта `airflow-pipeline-screenshots`

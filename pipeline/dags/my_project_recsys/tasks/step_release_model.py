@@ -101,7 +101,7 @@ def release_datasets(current_date: date):
         })
 
     # сохраняем итоговый манифест
-    pipeline_utils.data_save_json(CURRENT_STAGE, manifest, 'manifest.json', current_date)
+    pipeline_utils.data_save_json(CURRENT_STAGE, manifest, 'manifest', current_date)
 
 def release_mlflow_model():
     '''
