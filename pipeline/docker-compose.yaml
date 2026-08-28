@@ -101,6 +101,7 @@ x-airflow-common:
     
     # add .env to be available for dotenv
     - ${AIRFLOW_PROJ_DIR:-.}/.env:/opt/airflow/.env
+    - ${AIRFLOW_PROJ_DIR:-.}/.env_mlflow:/opt/airflow/.env_mlflow
 
   user: "${AIRFLOW_UID:-50000}:0"
   depends_on:
@@ -173,6 +174,10 @@ services:
     # set env for telegram notifications
     env_file:
       - .env
+    
+    # allow access to host for Mlflow logging
+    extra_hosts:
+      - "host.docker.internal:host-gateway"  
 
   airflow-worker:
     <<: *airflow-common
@@ -197,6 +202,10 @@ services:
       airflow-init:
         condition: service_completed_successfully
 
+    # allow access to host for Mlflow logging
+    extra_hosts:
+      - "host.docker.internal:host-gateway"        
+
   airflow-triggerer:
     <<: *airflow-common
     command: triggerer
@@ -211,6 +220,10 @@ services:
       <<: *airflow-common-depends-on
       airflow-init:
         condition: service_completed_successfully
+
+    # allow access to host for Mlflow logging
+    extra_hosts:
+      - "host.docker.internal:host-gateway"  
 
   airflow-init:
     <<: *airflow-common

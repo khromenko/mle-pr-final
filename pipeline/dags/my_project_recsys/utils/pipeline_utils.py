@@ -39,6 +39,7 @@ class Stage(Enum):
     RANK_QUALITY_GATE = 'RANK_QUALITY_GATE'
     RANK_GENERATE = 'RANK_GENERATE'
     RELEASE_MODEL = 'RELEASE_MODEL'
+    RELEASE_MLFLOW = 'RELEASE_MLFLOW'
             
 class DatasetName(Enum):
     '''

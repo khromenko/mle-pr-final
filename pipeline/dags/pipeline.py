@@ -18,6 +18,7 @@
 - RANK_QUALITY_GATE - принятие решение о внедрении модели на основе полученных метрик
 - RANK_GENERATE - подготовка финальных рекомендаци (ранжирование на новой модели)
 - RELEASE_MODEL - внедрение модели в продакшен
+- RELEASE_MLFLOW - сохранение результатов новой версии модели в Mlflow
 
 Структура директорий для данных:
 - `v_{current_run_date}` - наименование директории хранения "текущей" версий работы пайплайна в каждой из директорий этапа
@@ -37,6 +38,7 @@
             - /rank_train - обучение модели ранжирования
             - /rank_metrics - сбор метрик модели ранжирования
             - /release_model - данные для релиза модели
+            - /release_mlflow - результаты отправки в mlflow
 
 '''
 import pandas as pd
@@ -63,7 +65,8 @@ from my_project_recsys.tasks import (
     step_rank_metrics, 
     step_rank_quality_gate, 
     step_rank_train, 
-    step_release_model
+    step_release_model,
+    step_release_mlflow
 )
 
 ###### Airflow
@@ -225,6 +228,10 @@ def run_pipeline():
     def release_model(data_interval_end: datetime = None):
         step_release_model.step_execute(data_interval_end.date())    
         
+    @task
+    def release_mlflow(data_interval_end: datetime = None):
+        step_release_mlflow.step_execute(data_interval_end.date())    
+
     # Execute pipeline
 
     (check_interval 
@@ -244,6 +251,7 @@ def run_pipeline():
         >> rank_quality_gate
         >> rank_generate()
         >> release_model()
+        >> release_mlflow()
     )
 
 ml_pipeline = run_pipeline()

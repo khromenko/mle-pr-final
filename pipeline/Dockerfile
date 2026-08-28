@@ -14,6 +14,9 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
 USER airflow
 
 COPY airflow_requirements.txt ./tmp/requirements.txt
+COPY mlflow_requirements.txt ./tmp/mlflow_requirements.txt
 RUN pip install -U pip
+RUN pip install -r ./tmp/mlflow_requirements.txt
 RUN pip install -r ./tmp/requirements.txt
+
 
