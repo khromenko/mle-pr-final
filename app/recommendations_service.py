@@ -1,15 +1,13 @@
 from fastapi import FastAPI, status, Depends
 from fastapi.responses import JSONResponse, Response
 from contextlib import asynccontextmanager
-import dotenv
-import os
 import requests
 import pandas as pd
 
 # local imports
-from app import logging_config
-from app.model_handler import ModelHandler
-from app import app_utils
+import logging_config
+from model_handler import ModelHandler
+import app_utils
 
 '''
 Main recomendations service application

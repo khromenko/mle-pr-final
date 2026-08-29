@@ -4,7 +4,7 @@ import os
 import sys
 
 # local imports
-from app import app_utils
+import app_utils
 
 '''
 Configure common logging framework

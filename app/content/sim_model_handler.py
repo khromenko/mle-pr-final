@@ -1,7 +1,7 @@
-from app import logging_config
-import numpy as np
-import random
 import pandas as pd
+
+# local imports
+import logging_config
 
 '''
 ML-model handler for similar items

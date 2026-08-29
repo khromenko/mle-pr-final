@@ -3,9 +3,9 @@ from fastapi.responses import JSONResponse, Response
 from contextlib import asynccontextmanager
 
 # local imports
-from app import logging_config
-from app import app_utils
-from app.content.sim_model_handler import SimModelHandler
+import logging_config
+import app_utils
+from content.sim_model_handler import SimModelHandler
 
 
 '''

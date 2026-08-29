@@ -1,8 +1,8 @@
 from collections import deque, defaultdict
 
 # local imports
-from app import logging_config
-from app import app_utils
+import logging_config
+import app_utils
 
 '''
 User events store servive

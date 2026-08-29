@@ -1,0 +1,11 @@
+FROM python:3.10-slim
+
+COPY . /app
+WORKDIR /app
+
+RUN pip install -U pip
+RUN python3 -m pip install -r requirements_app.txt
+
+EXPOSE ${APP_RECSYS_SERVICE_PORT}
+
+CMD uvicorn recommendations_service:app --port ${APP_RECSYS_SERVICE_PORT} --host 0.0.0.0

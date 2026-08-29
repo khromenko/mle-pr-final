@@ -1,0 +1,36 @@
+services:
+  recommendation-service:
+    build:
+      dockerfile: Dockerfile_app
+    env_file:
+      - ./.env
+    volumes:
+      - ./artifacts/data/recsys_mirror:/app/data/recsys
+    ports:
+      - "${APP_RECSYS_SERVICE_PORT_VM}:${APP_RECSYS_SERVICE_PORT}"      
+    hostname: recommendation_service
+    
+  # prometheus:
+  #   image: prom/prometheus:latest    
+  #   volumes:
+  #     - type: bind
+  #       source: ./prometheus/prometheus.yml
+  #       target: /etc/prometheus/prometheus.yml
+  #   command: 
+  #     - '--config.file=/etc/prometheus/prometheus.yml'    
+  #   ports:
+  #     - ${PROMETHEUS_PORT_VM}:9090      
+  #   hostname: prometheus
+
+  # grafana:
+  #   image: grafana/grafana:latest 
+  #   env_file:
+  #     - .env
+  #   ports:
+  #     - ${GRAFANA_PORT_VM}:3000
+  #   environment:
+  #     - GF_SECURITY_ADMIN_USER=${GRAFANA_USER}
+  #     - GF_SECURITY_ADMIN_PASSWORD=${GRAFANA_PASS}
+
+
+    

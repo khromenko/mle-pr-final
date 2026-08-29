@@ -4,7 +4,7 @@ import random
 import pandas as pd
 
 # local imports
-from app import logging_config
+import logging_config
 
 
 '''

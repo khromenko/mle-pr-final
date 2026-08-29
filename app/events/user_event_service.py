@@ -3,8 +3,8 @@ from fastapi.responses import JSONResponse
 from pydantic import BaseModel
 
 # local imports
-from app.events.user_event_store import UserEvent, UserEventStore
-from app import logging_config
+from events.user_event_store import UserEvent, UserEventStore
+import logging_config
 
 '''
 User events store service

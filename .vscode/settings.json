@@ -1,9 +1,10 @@
 {
     "python.envFile": "${workspaceFolder}/.env",
     "python.analysis.extraPaths": [
-        "${workspaceFolder}/pipeline/dags"
+        "${workspaceFolder}/pipeline/dags",
+        "${workspaceFolder}/app"
     ],
     "terminal.integrated.env.linux": {
-        "PYTHONPATH": "${workspaceFolder}:${workspaceFolder}/pipeline/dags"
+        "PYTHONPATH": "${workspaceFolder}:${workspaceFolder}/pipeline/dags:${workspaceFolder}/app"
     }
 }
