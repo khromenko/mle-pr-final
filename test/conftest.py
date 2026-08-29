@@ -1,4 +1,8 @@
 from pytest import Parser, FixtureRequest, fixture
+import os.path as path
+from dotenv import load_dotenv
+
+# local imports
 import logging
 from app import logging_config
 
@@ -7,6 +11,11 @@ from app import logging_config
 '''
 
 test_case_option = '--case'
+
+# force to use .env in a project root (to avoid app/.env for Docker conflict)
+root_dir = path.dirname(path.dirname(__file__))
+root_env = path.join(root_dir, '.env')
+load_dotenv(root_env, override=True)
 
 def pytest_configure(config):
     logging_config.root_config()

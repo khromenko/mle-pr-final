@@ -1,15 +1,40 @@
 services:
   recommendation-service:
     build:
+      context: .
       dockerfile: Dockerfile_app
     env_file:
       - ./.env
     volumes:
+      - ./logs:/app/logs
       - ./artifacts/data/recsys_mirror:/app/data/recsys
     ports:
       - "${APP_RECSYS_SERVICE_PORT_VM}:${APP_RECSYS_SERVICE_PORT}"      
-    hostname: recommendation_service
-    
+        
+  event-service:
+    build:
+      context: .
+      dockerfile: Dockerfile_event
+    env_file:
+      - ./.env
+    volumes:
+      - ./logs:/app/logs
+      - ./artifacts/data/recsys_mirror:/app/data/recsys
+    ports:
+      - "${APP_EVENT_STORE_SERVICE_PORT_VM}:${APP_EVENT_STORE_SERVICE_PORT}"      
+        
+  content-service:
+    build:
+      context: .
+      dockerfile: Dockerfile_content
+    env_file:
+      - ./.env
+    volumes:
+      - ./logs:/app/logs
+      - ./artifacts/data/recsys_mirror:/app/data/recsys
+    ports:
+      - "${APP_CONTENT_SERVICE_URL_PORT_VM}:${APP_CONTENT_SERVICE_URL_PORT}"      
+
   # prometheus:
   #   image: prom/prometheus:latest    
   #   volumes:
