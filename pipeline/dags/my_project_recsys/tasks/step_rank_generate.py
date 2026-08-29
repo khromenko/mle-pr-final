@@ -85,6 +85,5 @@ def step_execute(current_date: date):
     pipeline_utils.data_save_pl_dataset(CURRENT_STAGE, recommendations_personal_detail, DatasetName.RECOMMENDATIONS_PERSONAL_DETAIL, current_date)
     
     # итоговый датасет
-    pipeline_utils.data_save_pl_dataset(CURRENT_STAGE, recommendations_personal, DatasetName.
-    RECOMMENDATIONS_PERSONAL, current_date)
+    pipeline_utils.data_save_pl_dataset(CURRENT_STAGE, recommendations_personal, DatasetName.RECOMMENDATIONS_PERSONAL, current_date)
 
