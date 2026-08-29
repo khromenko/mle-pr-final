@@ -6,6 +6,7 @@ services:
     env_file:
       - ./.env
     volumes:
+      - .:/app
       - ./logs:/app/logs
       - ./artifacts/data/recsys_mirror:/app/data/recsys
     ports:
@@ -35,27 +36,27 @@ services:
     ports:
       - "${APP_CONTENT_SERVICE_URL_PORT_VM}:${APP_CONTENT_SERVICE_URL_PORT}"      
 
-  # prometheus:
-  #   image: prom/prometheus:latest    
-  #   volumes:
-  #     - type: bind
-  #       source: ./prometheus/prometheus.yml
-  #       target: /etc/prometheus/prometheus.yml
-  #   command: 
-  #     - '--config.file=/etc/prometheus/prometheus.yml'    
-  #   ports:
-  #     - ${PROMETHEUS_PORT_VM}:9090      
-  #   hostname: prometheus
+  prometheus:
+    image: prom/prometheus:latest    
+    volumes:
+      - type: bind
+        source: ./prometheus/prometheus.yml
+        target: /etc/prometheus/prometheus.yml
+    command: 
+      - '--config.file=/etc/prometheus/prometheus.yml'    
+    ports:
+      - ${PROMETHEUS_PORT_VM}:9090      
+    hostname: prometheus
 
-  # grafana:
-  #   image: grafana/grafana:latest 
-  #   env_file:
-  #     - .env
-  #   ports:
-  #     - ${GRAFANA_PORT_VM}:3000
-  #   environment:
-  #     - GF_SECURITY_ADMIN_USER=${GRAFANA_USER}
-  #     - GF_SECURITY_ADMIN_PASSWORD=${GRAFANA_PASS}
+  grafana:
+    image: grafana/grafana:latest 
+    env_file:
+      - .env
+    ports:
+      - ${GRAFANA_PORT_VM}:3000
+    environment:
+      - GF_SECURITY_ADMIN_USER=${GRAFANA_USER}
+      - GF_SECURITY_ADMIN_PASSWORD=${GRAFANA_PASS}
 
 
     

@@ -384,7 +384,6 @@ Mlflow используется для логирования результат
     python -m pytest test/test_service.py --case=offline -s
     python -m pytest test/test_service.py --case=full -s
     ```
-
 - результаты выполнения будут залогированы в директории `logs/app`
     - app.log - содержит вывод из всех логеров
     - test_service.log - содержит вывод модуля тестирования `test_service.py`
@@ -407,13 +406,36 @@ Mlflow используется для логирования результат
 - позволяет провести независимый тест контент-сервиса поиска похожих объектов (при желании и необходимости)
 - запуск тестов
 
-    ```bash
+    ```
     python -m pytest test/test_content_service.py -s
     ```    
 # Запуск сервисов в Docker
 
 Для запуска всех сервисов в Docker используется docker compose.
 Рабочая директория - `app`. 
+
+- сборки и запуска сервисов
+
+    ```
+    cd app
+
+    # cборка и запуска микросервиса
+    docker compose up --build # с пересборкой образов
+    docker compose up # без пересборки образов
+
+    # остановка сервиса
+    docker compose stop # без удаления контейнеров
+    docker compose down # с удалением контейнеров
+    ```
+
+Адреса сервисов:
+    - сервис рекомендаций: http://localhost:8000
+    - сервис сервиса сбора событий: http://localhost:8001
+    - сервис сервиса управления контентом: http://localhost:8002
+
+    - Prometheus: http://localhost:9090
+    - Grafana: http://localhost:3000
+
 
 ## Настройка путей
 
@@ -640,3 +662,26 @@ cd app
 Пайплайн успешно выполны, все артефакты доступны под версией запуска в `pipeline/artifacts/data`.
 
 Скриншоты выполнения и результаты сохранены в директории проекта `airflow-pipeline-screenshots`
+
+# Система мониторинга сервиса предсказаний
+
+- добавлен инструментатор для FastApi, который предоставляет метрики основного приложения по эндпойнту приложения - /metrics
+
+- настроены сервисы в docker compose (docker-compose.yaml):
+    - основное приложение - ```main_app```
+      - доступно по адресу ```http://localhost:${MAIN_APP_PORT_VM}``` (port 8080 - см. .env)
+    - сервис мониторинга - ```prometheus```
+      - доступен по адресу ```http://localhost:${PROMETHEUS_PORT_VM}``` (port 9090 - см. .env)
+    - сервис дашбордов и просмотра метрик - ```grafana```
+      - для того чтобы Grafana получила метрики из Prometheus необходимо добавить data source через административный web ui (```http://localhost:${GRAFANA_PORT_VM}/connections/datasources```) (порт 3000 - см. .env)
+        - тип: ```Prometheus```
+        - connection: ```http://prometheus:${PROMETHEUS_PORT_VM}``` (9090 - см. .env)
+
+- endpoint для получения метрик - ```/metrics```
+
+Адреса сервисов:
+- микросервис: http://localhost:8080
+- Prometheus: http://localhost:9090
+- Grafana: http://localhost:3000
+### Дашборд мониторинга
+Построенный дашборд в Grafana сохранен в dashboard.json, также сделан скриншот - dashboard.jpg, и полное описание панелей мониторинга и метрик в Monitoring.md

@@ -4,6 +4,10 @@ from contextlib import asynccontextmanager
 import requests
 import pandas as pd
 
+# prometheus
+from prometheus_fastapi_instrumentator import Instrumentator
+from prometheus_client import Histogram, Counter
+
 # local imports
 import logging_config
 from model_handler import ModelHandler
@@ -22,14 +26,31 @@ run app:
     - uvicorn app.recommendations_service:app --port 8000 # --reload --reload-dir app
 
 '''
+from enum import Enum
+
+# названия внутрених метрик/счетчиков
+class AppMetrix(Enum):
+    FULL_RECS_EMPTY_QUERY_COUNT = 'full_recs_empty_query_count'
+    FULL_RECS_SUCCESS_QUERY_COUNT = 'full_recs_success_query_count'
+    OFFLINE_RECS_SUCCESS_QUERY_COUNT = 'offline_recs_success_query_count'
+    OFFLINE_RECS_EMPTY_QUERY_COUNT = 'offline_recs_empty_query_count'
+    ONLINE_RECS_EVENTS_QUERY_EMPTY_COUNT = 'online_recs_events_query_empty_count'
+    ONLINE_RECS_EVENTS_QUERY_SUCCESS_COUNT = 'online_recs_events_query_success_count'
+    ONLINE_RECS_EVENTS_QUERY_FAIL_COUNT = 'online_recs_events_query_fail_count'
+    ONLINE_RECS_EVENTS_QUERY_ERROR_COUNT = 'online_recs_events_query_error_count'
+    ONLINE_RECS_SIMILAR_QUERY_ERROR_COUNT = 'online_recs_similar_query_error_count'
+    ONLINE_RECS_SIMILAR_QUERY_SUCCESS_COUNT = 'online_recs_similar_query_success_count'
+    ONLINE_RECS_SIMILAR_QUERY_EMPTY_COUNT = 'online_recs_similar_query_empty_count'
+    ONLINE_RECS_SIMILAR_QUERY_FAIL_COUNT = 'online_recs_similar_query_fail_count'
 
 logging_config.root_config()
 log = logging_config.create_logger(__name__)
 
 ml_model: ModelHandler = None
-stats = {}
 
-# TODO - мониторинг prometheus
+# metrics containers
+stats = {}
+metrix = {}
 
 @asynccontextmanager
 async def lifespan_listener(app: FastAPI):
@@ -52,8 +73,19 @@ async def lifespan_listener(app: FastAPI):
 
     log.debug('ml model handler is loaded')
 
+    # create prometheus counters
+    for counter in AppMetrix:
+        prom_counter = Counter(name=counter.value, documentation=f'counter for event type = [{counter.value}]')
+        metrix[counter.value] = prom_counter
+
     yield
     log.info('app stoping:  (%s)', app)
+
+app = FastAPI(title='Recomendations service', lifespan=lifespan_listener)
+
+# monitoring tools to get app metrics
+instrumentator = Instrumentator()
+instrumentator.instrument(app).expose(app)
 
 def get_ml_model():
     '''
@@ -63,8 +95,6 @@ def get_ml_model():
         raise(RuntimeError('ml model was not loaded'))
     return ml_model
 
-app = FastAPI(title='Recomendations service', lifespan=lifespan_listener)
-log.info('FastApi app started (%s)', app)
 
 @app.post('/get_recommendations_offline')
 def get_recommendations_offline(user_id: int, top_k: int = 10, model: ModelHandler = Depends(get_ml_model)):
@@ -122,10 +152,10 @@ def get_recommendations_full(user_id: int, recent_n: int = 3, top_k: int = 10, m
     result_recs = result_recs[:top_k]
 
     if len(result_recs) == 0:
-        _add_stat_counter('full_recs_empty_query_count')
+        _add_stat_counter(AppMetrix.FULL_RECS_EMPTY_QUERY_COUNT)
         return Response(status_code=status.HTTP_204_NO_CONTENT)
     else:
-        _add_stat_counter('full_recs_success_query_count')
+        _add_stat_counter(AppMetrix.FULL_RECS_SUCCESS_QUERY_COUNT)
         return JSONResponse({'recs': result_recs}, status_code=status.HTTP_200_OK)
 
 
@@ -147,9 +177,9 @@ def _query_offline_recs(user_id, top_k, model: ModelHandler):
 
     recs = model.get_recommendations_offline(user_id, top_k)
     if len(recs) == 0:
-        _add_stat_counter('offline_recs_empty_query_count')
+        _add_stat_counter(AppMetrix.OFFLINE_RECS_EMPTY_QUERY_COUNT)
     else:
-        _add_stat_counter('offline_recs_success_query_count')
+        _add_stat_counter(AppMetrix.OFFLINE_RECS_SUCCESS_QUERY_COUNT)
     return recs
 
 def _process_online_recs(user_id: int, recent_n: int, top_k: int):
@@ -194,19 +224,19 @@ def _query_user_event_history(user_id: int, recent_n: int):
 
             if len(history_items) == 0:
                 log.debug(f'successfully got empty user events - user_id = {user_id} - (item ids = {history_items})')
-                _add_stat_counter('online_recs_events_query_empty_count')
+                _add_stat_counter(AppMetrix.ONLINE_RECS_EVENTS_QUERY_EMPTY_COUNT)
                 
             else:
                 log.debug(f'successfully got user events - user_id = {user_id} - item ids = {history_items}')
-                _add_stat_counter('online_recs_events_query_success_count')
+                _add_stat_counter(AppMetrix.ONLINE_RECS_EVENTS_QUERY_SUCCESS_COUNT)
 
         else:
-            _add_stat_counter('online_recs_events_query_fail_count')
+            _add_stat_counter(AppMetrix.ONLINE_RECS_EVENTS_QUERY_FAIL_COUNT)
             log.error('response reason = %s', response.reason)
 
     except requests.exceptions.RequestException as e:
         log.error('request for user history exception', exc_info=True)
-        _add_stat_counter('online_recs_events_query_error_count')
+        _add_stat_counter(AppMetrix.ONLINE_RECS_EVENTS_QUERY_ERROR_COUNT)
     
     return history_items
 
@@ -261,22 +291,27 @@ def _query_similar_items(item_id, top_k):
             similar_items = response.json()
 
             log.debug(f'successfully got similar items for item ({item_id}) - item ids = {similar_items}')
-            _add_stat_counter('online_recs_similar_query_success_count')
+            _add_stat_counter(AppMetrix.ONLINE_RECS_SIMILAR_QUERY_SUCCESS_COUNT)
                             
         elif status.HTTP_204_NO_CONTENT == resp_status:
-            log.debug(f'successfully got empty sim items for item ({item_id}) (item ids = {similar_items})')
-            _add_stat_counter('online_recs_similar_query_empty_count')
+            log.debug(f'successfully got empty similar items for item ({item_id}) (item ids = {similar_items})')
+            _add_stat_counter(AppMetrix.ONLINE_RECS_SIMILAR_QUERY_EMPTY_COUNT)
 
         else:
-            _add_stat_counter('online_recs_similar_query_fail_count')
+            _add_stat_counter(AppMetrix.ONLINE_RECS_SIMILAR_QUERY_FAIL_COUNT)
             log.error('response reason = %s', response.reason)
 
     except requests.exceptions.RequestException as e:
         log.error('request for user history exception', exc_info=True)
-        _add_stat_counter('online_recs_similar_query_error_count')
+        _add_stat_counter(AppMetrix.ONLINE_RECS_SIMILAR_QUERY_ERROR_COUNT)
     
     return similar_items
 
-def _add_stat_counter(name):
+def _add_stat_counter(metric: AppMetrix):
+    name = metric.value
     counter = stats[name] if name in stats.keys() else 0
+    # internal counter
     stats[name] = counter + 1
+    
+    # prometheus counter
+    metrix[name].inc()
