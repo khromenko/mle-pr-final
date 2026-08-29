@@ -4,9 +4,16 @@
 Алгоритм работы:
 - отбор топ-100 популярных объектов по критерию - количество событий добавления в корзину на текущем временном окне
 - фильтрация результата, чтобы оставить только актуальные объекты
+- формирование кандидатов рекомендаций для каждого пользователя для последующего ранжирования
+- сохранение топ-100 объектов для использования в сервисе рекомендаций "холодным" пользователям
+
+- сохранение результата
+    - датасет рекомендаций кандидатов - top_100_popular_recommendations
+    - датасет топ-100 популярных объектов 
 
 Результирующие файлы:
 - top_100_popular_recommendations - [новый] сгенерированные кандидаты топ-100 популярных объектов
+- items_top_100_popular - [новый] топ-100 популярных объектов
 
 Структура директорий для данных:
 - pipeline
@@ -23,7 +30,6 @@ import pandas as pd
 from scipy import sparse
 from implicit.als import AlternatingLeastSquares
 from typing import Tuple
-import threadpoolctl
 
 # local imports
 from my_project_recsys.utils import model_utils, pipeline_utils, logging_config
@@ -64,5 +70,10 @@ def step_execute(current_date: date):
 
     log.debug(f'top_100_popular_recommendations filtered size = {top_100_popular_recommendations.shape[0]:,}')
 
+    # сформируем топ-100 популярных объектов для холодных пользователей
+    events_train_actual = events_train[events_train['itemid'].isin(items_catalog['itemid'])] 
+    items_top_100_popular = model_utils.get_top_100_popular_items(events_train_actual)
+
     # сохраняем результат
     pipeline_utils.data_save_dataset(CURRENT_STAGE, top_100_popular_recommendations, DatasetName.TOP_100_POPULAR_RECOMMENDATIONS, current_date)
+    pipeline_utils.data_save_dataset(CURRENT_STAGE, items_top_100_popular, DatasetName.ITEMS_TOP_100_POPULAR, current_date)

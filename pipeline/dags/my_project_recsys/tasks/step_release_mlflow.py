@@ -58,6 +58,7 @@ def step_execute(current_date: date):
                 
         mlflow.log_metrics(metrics_at_10)
         mlflow.log_dict(metrics_at_100, artifact_file='artifacts/metrics/metrics_at_100.json')
+        mlflow.log_dict(metrics_at_10, artifact_file='artifacts/metrics/metrics_at_10.json')
 
         # логирование метаданных валидации
         approval_result = pipeline_utils.data_load_json(Stage.RANK_QUALITY_GATE, 'approval_result', current_date)
@@ -66,12 +67,12 @@ def step_execute(current_date: date):
         ##### логирование результатов модели для применения в продакшен сервисе рекомендаций
         data_config = [
             (DatasetName.RECOMMENDATIONS_PERSONAL, Stage.RANK_GENERATE),
-            (DatasetName.TOP_100_POPULAR_RECOMMENDATIONS, Stage.GENERATE_CANDIDATES_TOP_100_POPULAR),
+            (DatasetName.ITEMS_TOP_100_POPULAR, Stage.GENERATE_CANDIDATES_TOP_100_POPULAR),
             (DatasetName.SIMILAR_RECOMMENDATIONS, Stage.GENERATE_SIMILAR_ITEMS),
         ]
         for name, stage in data_config:
             path = f'{pipeline_utils.data_get_current_storage_directory(stage, current_date)}/{name.value}.parquet'
-            mlflow.log_artifact(local_path=path, artifact_path=f'artifacts/recsys/{name.value}.parquet')
+            mlflow.log_artifact(local_path=path, artifact_path=f'artifacts/recsys')
         
     ### ---
     run_info = mlflow_client.get_run(run_id=run_id)

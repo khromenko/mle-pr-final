@@ -62,6 +62,7 @@ class DatasetName(Enum):
     USER_CATEGORY_PROFILE = 'user_category_profile_df'
     CONTENT_RECOMMENDATIONS = 'content_recommendations'
     TOP_100_POPULAR_RECOMMENDATIONS = 'top_100_popular_recommendations'
+    ITEMS_TOP_100_POPULAR = 'items_top_100_popular'
 
     FEATURES_FOR_RANK = 'features_for_rank'
     FEATURES_TO_SAMPLE = 'features_to_sample'

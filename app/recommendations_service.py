@@ -43,16 +43,14 @@ async def lifespan_listener(app: FastAPI):
     global ml_model
     ml_model = ModelHandler()
     
-    # setup .env file
-    # APP_ML_MODEL_USER_RECS_CANDIDATES_PATH = data/recsys/features_for_rank.parquet
-    # APP_ML_MODEL_TOP_100_POPULAR_PATH = data/recsys/items_top_100_popular.parquet
-    # APP_ML_RANK_MODEL_PATH data/recsys/model_catboost_clsf.cbm
-
-    user_data_path = app_utils.get_app_param('APP_ML_MODEL_USER_RECS_CANDIDATES_PATH')
-    common_data_path = app_utils.get_app_param('APP_ML_MODEL_TOP_100_POPULAR_PATH')
-    rank_model_path = app_utils.get_app_param('APP_ML_RANK_MODEL_PATH')
-
-    ml_model.init_model(user_path=user_data_path, common_path=common_data_path, rank_model_path=rank_model_path)
+    # see .env file
+    #APP_ML_MODEL_PATH_RECOMMENDATIONS_PERSONAL=data/recsys/recommendations_personal.parquet
+    #APP_ML_MODEL_PATH_ITEMS_TOP_100_POPULAR=data/recsys/items_top_100_popular.parquet
+    
+    user_recs_data_path = app_utils.get_app_param('APP_ML_MODEL_PATH_RECOMMENDATIONS_PERSONAL')
+    common_recs_data_path = app_utils.get_app_param('APP_ML_MODEL_PATH_ITEMS_TOP_100_POPULAR')
+    
+    ml_model.init_model(user_recs_path=user_recs_data_path, common_recs_path=common_recs_data_path)
 
     log.debug('ml model handler is loaded')
 
@@ -144,7 +142,7 @@ def get_stats(model: ModelHandler = Depends(get_ml_model)):
 
 # ------------------
 
-def _query_offline_recs(user_id, top_k, model):
+def _query_offline_recs(user_id, top_k, model: ModelHandler):
     '''
     Execute offline recs retrival
     '''

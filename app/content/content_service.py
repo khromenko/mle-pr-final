@@ -38,9 +38,9 @@ async def lifespan_listener(app: FastAPI):
     global sim_ml_model
     sim_ml_model = SimModelHandler()
     
-    # setup .env file
-    # APP_CONTENT_ML_MODEL_SIM_DATA_PATH=data/recsys/recommendations_als_items.parquet
-    data_path = app_utils.get_app_param('APP_CONTENT_ML_MODEL_SIM_DATA_PATH')
+    # see .env file
+    #APP_CONTENT_PATH_SIMILAR_RECOMMENDATIONS=data/recsys/similar_recommendations.parquet
+    data_path = app_utils.get_app_param('APP_CONTENT_PATH_SIMILAR_RECOMMENDATIONS')
         
     sim_ml_model.init_model(data_path=data_path)
 

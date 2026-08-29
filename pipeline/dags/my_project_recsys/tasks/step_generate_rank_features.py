@@ -28,9 +28,6 @@
 from datetime import date, timedelta
 import pandas as pd
 import polars as pl
-from scipy import sparse
-from implicit.als import AlternatingLeastSquares
-from typing import Tuple
 
 # local imports
 from my_project_recsys.utils import pipeline_utils, logging_config

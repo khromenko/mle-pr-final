@@ -1,10 +1,11 @@
 import logging
-from app import logging_config
 import numpy as np
 import random
 import pandas as pd
-import polars as pl
-from catboost import CatBoostClassifier
+
+# local imports
+from app import logging_config
+
 
 '''
 ML-model handler for offline recommendations.
@@ -20,10 +21,8 @@ class ModelHandler():
     def __init__(self):
         log.debug('create model handler')
 
-        self.rank_model = None
-        self.rank_model_feature_cols = ['userid', 'itemid', 'score_als', 'score_content', 'score_popular', 'cat_level',	'cat_items_count']
+        self.user_recs_cols = ['userid', 'itemid', 'rank']
         self.user_recs = None
-
         self.common_recs = None
         self.stats = {}
 
@@ -31,13 +30,13 @@ class ModelHandler():
         counter = self.stats[name] if name in self.stats.keys() else 0
         self.stats[name] = counter + 1
 
-    def _init_user_recs(self, user_path):
+    def _init_user_recs(self, user_recs_path):
         try:
-            self.user_recs = pd.read_parquet(user_path, columns=self.rank_model_feature_cols)
+            self.user_recs = pd.read_parquet(user_recs_path, columns=self.user_recs_cols)
             
             # проверка, что все колонки присутствуют
-            if len(set(self.user_recs.columns) & set(self.rank_model_feature_cols)) < len(self.rank_model_feature_cols):
-                raise RuntimeError(f'not all required feature columns exists in dataset - check this: {self.rank_model_feature_cols}')
+            if len(set(self.user_recs.columns) & set(self.user_recs_cols)) < len(self.user_recs_cols):
+                raise RuntimeError(f'not all required user recs columns exists in dataset - check this: {self.user_recs_cols}')
 
             # установка индекса для быстрой выборки по пользователю
             self.user_recs.set_index('userid', inplace=True)
@@ -48,9 +47,9 @@ class ModelHandler():
             log.error('user data load error', exc_info=True)           
             self.user_recs = None
 
-    def _init_common_recs(self, common_path):
+    def _init_common_recs(self, common_recs_path):
         try:
-            self.common_recs = pd.read_parquet(common_path)
+            self.common_recs = pd.read_parquet(common_recs_path)
 
             log.debug(f'common recs data loaded: \n{self.common_recs}')
 
@@ -58,17 +57,7 @@ class ModelHandler():
             log.error('common recs data load error', exc_info=True)
             self.common_recs = None
 
-    def _init_rank_model(self, rank_model_path):
-        try:
-            self.rank_model = CatBoostClassifier().load_model(rank_model_path)
-
-            log.debug(f'rank model loaded: \n{self.rank_model}')
-
-        except Exception as e:
-            log.error('catboost classifier model load error', exc_info=True)
-            self.rank_model = None
-
-    def init_model(self, user_path, common_path, rank_model_path):
+    def init_model(self, user_recs_path, common_recs_path):
         '''
         Prediction model initialization
         Args
@@ -76,30 +65,19 @@ class ModelHandler():
             - common_path - data path for common recommendations, as a fallback for empty personal recommendations
         '''
         
-        log.info(f'user path = {user_path}, common path: {common_path}')
+        log.info(f'user recs path = {user_recs_path}, common recs path: {common_recs_path}')
 
-        self._init_user_recs(user_path)                    
-        self._init_common_recs(common_path) 
-        self._init_rank_model(rank_model_path)
-
+        self._init_user_recs(user_recs_path)                    
+        self._init_common_recs(common_recs_path) 
+        
     def get_recommendations_offline(self, user_id: int, top_k: int = 100):
         log.debug(f'get recs for user_id = {user_id}, top_k = {top_k}')
 
         recs = []
-        if self.user_recs is not None and self.rank_model is not None:
+        if self.user_recs is not None:
             try:
-                # отбираем кандидатов по пользователю
-                candidates = self.user_recs.loc[user_id].copy()
-                features = candidates.drop(columns=['itemid'])
-
-                # выполняем расчет предсказаний (ранжирование)                
-                predictions = self.rank_model.predict_proba(features)[:,1]
-
-                # добавим ранг как порядок самых важных объектов 
-                # оставим первые топ-100 рекомендаций для каждого пользователя
-                candidates['score_cb_rank'] = predictions
-                candidates['rank'] = candidates.sort_values(by='score_cb_rank', ascending=False).reset_index().index+1
-                recs = candidates[candidates['rank'] <= top_k]['itemid'].to_list()
+                # отбираем рекомендации по пользователю
+                recs = self.user_recs.loc[user_id]['itemid'][:top_k].tolist()
 
                 self._add_stat_counter('offline_recs_model_success_count')
             except KeyError as e:
