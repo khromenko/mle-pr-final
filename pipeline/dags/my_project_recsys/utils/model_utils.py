@@ -117,7 +117,7 @@ def split_item_catalog(items_props_df: pd.DataFrame, split_date: datetime.date) 
     '''
 
     # отбираем все свойства меньше даты разделения
-    items_props_split = items_props_df[items_props_df['timestamp'] < split_date]
+    items_props_split = items_props_df[items_props_df['timestamp'] < pd.to_datetime(split_date)]
 
     # 1 - соберем все уникальные объекты, которые встречались по датам в виде общей истории
     items_catalog_raw = (items_props_split

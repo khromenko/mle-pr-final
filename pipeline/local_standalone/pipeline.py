@@ -53,7 +53,7 @@ current_run_permitted = pipeline_utils.schedule_check_next_run_interval(current_
 def run_pipeline():
     log.debug('run_pipeline()')
 
-    #step_dummy_test.step_execute(current_date)
+    step_dummy_test.step_execute(current_date)
     
     #step_extract_new_data.step_execute(current_date)
     #step_clean_data.step_execute(current_date)
@@ -69,7 +69,7 @@ def run_pipeline():
     #step_rank_metrics.step_execute(current_date)
     #step_rank_quality_gate.step_execute(current_date)
     #step_rank_generate.step_execute(current_date)
-    step_release_model.step_execute(current_date)    
+    #step_release_model.step_execute(current_date)    
     #step_release_mlflow.step_execute(current_date)    
 
 if '__main__' == __name__:
