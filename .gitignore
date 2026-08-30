@@ -190,3 +190,9 @@ pipeline/artifacts/**/*.cbm
 
 # содержит пароли, поэтому не будет сохранять в Git
 .env_mlflow
+
+# какой то служебный файл Airflow
+pipeline/logs/scheduler/latest
+
+# optuna db
+optuna.study.db
