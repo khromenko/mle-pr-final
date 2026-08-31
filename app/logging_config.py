@@ -44,6 +44,7 @@ def create_logger(logger_name: str):
         file_handler = logging.FileHandler(f'{LOG_DIR}/{logger_name}.log')
         file_handler.setFormatter(formatter)
 
+        # [REVIEW] - Отлично - Гибкая система логирования с разделением по компонентам.
         console_handler = logging.StreamHandler(sys.stdout)
         console_handler.setFormatter(formatter)
         

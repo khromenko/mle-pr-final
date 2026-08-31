@@ -29,6 +29,8 @@ run app:
 from enum import Enum
 
 # названия внутрених метрик/счетчиков
+
+# [REVIEW] - Отлично - Создание кастомных счетчиков.
 class AppMetrix(Enum):
     FULL_RECS_EMPTY_QUERY_COUNT = 'full_recs_empty_query_count'
     FULL_RECS_SUCCESS_QUERY_COUNT = 'full_recs_success_query_count'
@@ -52,6 +54,7 @@ ml_model: ModelHandler = None
 stats = {}
 metrix = {}
 
+# [REVIEW] - Отлично - Хорошо.
 @asynccontextmanager
 async def lifespan_listener(app: FastAPI):
     '''
@@ -168,6 +171,8 @@ def get_stats(model: ModelHandler = Depends(get_ml_model)):
     response = stats | model.get_stats()
     return JSONResponse(response)
 
+# [REVIEW] - Можно лучше - Код в _process_online_recs, _query_user_event_history и _query_similar_items почти идентичен.
+
 # ------------------
 
 def _query_offline_recs(user_id, top_k, model: ModelHandler):
@@ -198,7 +203,7 @@ def _process_online_recs(user_id: int, recent_n: int, top_k: int):
     
     return recs
 
-
+# [REVIEW] - Можно лучше - При статусе 200 читается response.json()["items"], но в тестах не проверяется случай, когда ключа "items" нет. Это может вызвать KeyError.
 def _query_user_event_history(user_id: int, recent_n: int):
     '''
     Call event store service to get recent user items history

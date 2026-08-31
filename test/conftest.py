@@ -21,6 +21,7 @@ def pytest_configure(config):
     logging_config.root_config()
     logging.getLogger('urllib3').setLevel('INFO')
 
+# [REVIEW] - Отлично - Гибкие тесты с параметризацией
 def pytest_addoption(parser: Parser):
     parser.addoption(test_case_option, 
                     action='store', 

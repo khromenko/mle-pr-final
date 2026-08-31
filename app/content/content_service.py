@@ -25,6 +25,8 @@ logging_config.root_config()
 log = logging_config.create_logger(__name__)
 
 sim_ml_model: SimModelHandler = None
+# [REVIEW] - Можно лучше - Глобальная переменная. 
+
 stats = {}
 
 @asynccontextmanager
@@ -67,6 +69,7 @@ def get_similar_items(item_id: int, top_k: int, model: SimModelHandler = Depends
     '''
     API request for similar items recomendations
     '''
+    # [REVIEW] - Можно лучше - item_id и top_k не проверяются на отрицательные значения или выход за пределы.
 
     sim_items = model.get_similar_items(item_id, top_k)
 

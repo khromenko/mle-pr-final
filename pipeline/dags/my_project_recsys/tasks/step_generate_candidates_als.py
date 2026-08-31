@@ -140,8 +140,11 @@ def make_recommendations_dataset(user_encoder: dict, user_reverse_encoder: dict,
         "item_id_enc": item_ids_enc.tolist(), 
         "score": scores_als.tolist()})
 
+    
     # распакуем топ-100 объектов и их рейтинги в отдельные столбцы
     als_recommendations = als_recommendations.explode(["item_id_enc", "score"], ignore_index=True)
+    # [REVIEW] - Можно лучше - Рекомендую использовать pandas.concat или numpy для сборки результата по частям, либо использовать polars с ленивыми вычислениями.
+
 
     # приводим типы данных
     als_recommendations["item_id_enc"] = als_recommendations["item_id_enc"].astype("int")

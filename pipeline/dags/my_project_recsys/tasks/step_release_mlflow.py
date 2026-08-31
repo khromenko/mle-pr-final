@@ -57,6 +57,8 @@ def step_execute(current_date: date):
         metrics_at_10 = pipeline_utils.data_load_json(Stage.RANK_METRICS, 'metrics_at_10', current_date)
                 
         mlflow.log_metrics(metrics_at_10)
+        # [REVIEW] - Отлично - Хорошо.
+
         mlflow.log_dict(metrics_at_100, artifact_file='artifacts/metrics/metrics_at_100.json')
         mlflow.log_dict(metrics_at_10, artifact_file='artifacts/metrics/metrics_at_10.json')
 

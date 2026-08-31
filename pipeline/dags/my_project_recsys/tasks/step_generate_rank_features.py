@@ -44,7 +44,8 @@ def step_execute(current_date: date):
 
     # кандидаты от моделей рекомендаций
     candidates_features = collect_candidates(current_date)
-    
+    # [REVIEW] - Отлично - Используешь Polars LazyFrame для обработки больших данных.о
+
     # признаки объектов
     items_features = pl.LazyFrame(collect_item_features(current_date))
 

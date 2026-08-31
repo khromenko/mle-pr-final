@@ -103,6 +103,7 @@ log = logging_config.create_logger('pipeline')
 RANDOM_STATE = 19
 np.random.seed(RANDOM_STATE)
 
+# [REVIEW] - Отлично - Продуманная архитектура пайплайна. Молодец!
 def check_schedule_interval_permitted(data_interval_end: date = None, dag_run = None, **kwargs) -> bool:
     """
     Проверка что прошло достаточно времени, чтобы запустить новый пайплайн обучения - должно пройти 10 дней от предыдущего успешного запуска

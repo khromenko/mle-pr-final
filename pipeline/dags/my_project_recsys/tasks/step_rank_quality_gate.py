@@ -40,6 +40,7 @@ def step_execute(current_date: date) -> bool:
     # метрики текущего пайплайна
     metrics_at_10_current = pipeline_utils.data_load_json(PREV_STAGE, 'metrics_at_10', current_date)
     ndcg_current = metrics_at_10_current['NDCG']
+    # [REVIEW] - Отлично - Качественная реализация механизма Quality Gate и сохранение метаданных!
 
     # результат оценки предыдущего актуального пайплайна - находится в корне
     approval_result_previous = pipeline_utils.data_load_json(CURRENT_STAGE, 'approval_result', None)

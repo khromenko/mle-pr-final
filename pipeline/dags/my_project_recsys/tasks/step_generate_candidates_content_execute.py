@@ -65,6 +65,7 @@ def create_index(items2category_csr: sparse.csr_matrix) -> faiss.IndexIVFFlat:
 
     # зададим возможность многопоточности - 4 ядра CPU на ВМ
     faiss.omp_set_num_threads(4) 
+    # [REVIEW] - Можно лучше - Жестко задано количество потоков. Лучше вынести в переменную окружения.
 
     # 1 - подготовка индекса элементов (items)
     # приведение к dense-массивам явно требуется для faiss
@@ -82,6 +83,7 @@ def create_index(items2category_csr: sparse.csr_matrix) -> faiss.IndexIVFFlat:
     # создаем квантизатор для распределения объектов по корзинам
     quantizer = faiss.IndexFlatIP(dimensions)
     index = faiss.IndexIVFFlat(quantizer, dimensions, n_list, faiss.METRIC_INNER_PRODUCT)
+    # [REVIEW] - Отлично - Верно
 
     # ограничиваем количество итераций на кластеризацию до 5 (вместо 20)
     # для малого объема объектов этот параметр можно и оставить по умолчанию 20

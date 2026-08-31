@@ -35,6 +35,7 @@ class UserEventStore:
         # Store user items in deque with up to APP_EVENT_HISTORY_MAX_ITEMS elements (see .env)
         # APP_EVENT_HISTORY_MAX_ITEMS=5
         self.event_store = defaultdict(lambda: deque(maxlen=int(app_utils.get_app_param('APP_EVENT_HISTORY_MAX_ITEMS'))))
+        # [REVIEW] - Можно лучше - При одновременных запросах от разных пользователей может возникнуть KeyError.
         
         log.debug('User event store init done')
 

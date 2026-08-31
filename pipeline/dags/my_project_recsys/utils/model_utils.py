@@ -348,6 +348,7 @@ def load_recommendations_als(type: typing.Literal['users','items'] = 'users') ->
     als_recommendations_df = pd.read_parquet(f'{data_path}/recommendations_als_{type}.parquet')
     return als_recommendations_df
 
+# [REVIEW] - Отлично - Вполне себе универсальный расчет рейтинга по типам событий.
 def calc_user_item_ratings(events_train: pd.DataFrame) -> pd.DataFrame:
     '''
     Расчет рейтинга объектов для пользователей по количеству совершенных событий
