@@ -104,16 +104,26 @@ RANDOM_STATE = 19
 np.random.seed(RANDOM_STATE)
 
 # [REVIEW] - Отлично - Продуманная архитектура пайплайна. Молодец!
-def check_schedule_interval_permitted(data_interval_end: date = None, dag_run = None, **kwargs) -> bool:
+
+def check_schedule_interval_permitted(data_interval_end: datetime | None = None, dag_run = None, **kwargs) -> bool:
     """
     Проверка что прошло достаточно времени, чтобы запустить новый пайплайн обучения - должно пройти 10 дней от предыдущего успешного запуска
     """
     log.debug(f'check_schedule_interval() data_interval_end = {data_interval_end}, dag_run = {dag_run}')
 
+    # 0. получаем контекст выполнения, чтобы гарантированно иметь доступ к dag_run
+    context = get_current_context()
+    if dag_run is None:
+        dag_run = context.get("dag_run")
+    if data_interval_end is None:
+        data_interval_end = context.get("data_interval_end")
+
+    # проверяем тип, чтобы статический анализатор знал, что дальше значение - datetime
+    assert isinstance(data_interval_end, datetime), "data_interval_end is not set in the execution context"
     current_date = data_interval_end.date()
 
     # 1. находим предыдущий успешный запуск
-    prev_run = dag_run.get_previous_dagrun(state="success")
+    prev_run = dag_run.get_previous_dagrun(state="success") if dag_run is not None else None
 
     # 2. Если это самый первый запуск пайплайна, то сравнивать не с чем — берем из конфига (.env) дату старта модели
     if not prev_run:        
@@ -159,62 +169,73 @@ def run_pipeline():
         task_id="check_schedule_interval",
         python_callable=check_schedule_interval_permitted,
     )
+
+    def _resolve_run_date() -> date:
+        """
+        Явно получает дату запуска (data_interval_end) из контекста выполнения Airflow,
+        проверяет тип и возвращает date. Позволяет задачам не принимать параметр
+        data_interval_end и избежать значения None.
+        """
+        context = get_current_context()
+        data_interval_end = context.get("data_interval_end")
+        assert isinstance(data_interval_end, datetime), "data_interval_end is not set in the execution context"
+        return data_interval_end.date()
         
     @task
-    def dummy_test(data_interval_end: datetime = None):
-        step_dummy_test.step_execute(data_interval_end.date())
+    def dummy_test():
+        step_dummy_test.step_execute(_resolve_run_date())
     
     @task
-    def extract_new_data(data_interval_end: datetime = None):
-        step_extract_new_data.step_execute(data_interval_end.date())
+    def extract_new_data():
+        step_extract_new_data.step_execute(_resolve_run_date())
 
     @task
-    def clean_data(data_interval_end: datetime = None):
-        step_clean_data.step_execute(data_interval_end.date())
+    def clean_data():
+        step_clean_data.step_execute(_resolve_run_date())
     
     @task
-    def transform_data(data_interval_end: datetime = None):
-        step_transform_data.step_execute(data_interval_end.date())
+    def transform_data():
+        step_transform_data.step_execute(_resolve_run_date())
 
     @task
-    def generate_candidates_als(data_interval_end: datetime = None):
-        step_generate_candidates_als.step_execute(data_interval_end.date())
+    def generate_candidates_als():
+        step_generate_candidates_als.step_execute(_resolve_run_date())
         
     @task
-    def filter_candidates_als(data_interval_end: datetime = None):
-        step_filter_candidates_als.step_execute(data_interval_end.date())
+    def filter_candidates_als():
+        step_filter_candidates_als.step_execute(_resolve_run_date())
 
     @task
-    def generate_similar_als(data_interval_end: datetime = None):
-        step_generate_similar_als.step_execute(data_interval_end.date())
+    def generate_similar_als():
+        step_generate_similar_als.step_execute(_resolve_run_date())
 
     @task
-    def generate_candidates_content_prepare(data_interval_end: datetime = None):
-        step_generate_candidates_content_prepare.step_execute(data_interval_end.date())
+    def generate_candidates_content_prepare():
+        step_generate_candidates_content_prepare.step_execute(_resolve_run_date())
 
     @task
-    def generate_candidates_content_execute(data_interval_end: datetime = None):
-        step_generate_candidates_content_execute.step_execute(data_interval_end.date())
+    def generate_candidates_content_execute():
+        step_generate_candidates_content_execute.step_execute(_resolve_run_date())
     
     @task
-    def generate_candidates_top_popular(data_interval_end: datetime = None):
-        step_generate_candidates_top_popular.step_execute(data_interval_end.date())
+    def generate_candidates_top_popular():
+        step_generate_candidates_top_popular.step_execute(_resolve_run_date())
 
     @task
-    def generate_rank_features(data_interval_end: datetime = None):
-        step_generate_rank_features.step_execute(data_interval_end.date())
+    def generate_rank_features():
+        step_generate_rank_features.step_execute(_resolve_run_date())
 
     @task
-    def rank_train(data_interval_end: datetime = None):
-        step_rank_train.step_execute(data_interval_end.date())
+    def rank_train():
+        step_rank_train.step_execute(_resolve_run_date())
     
     @task
-    def rank_metrics(data_interval_end: datetime = None):
-        step_rank_metrics.step_execute(data_interval_end.date())
+    def rank_metrics():
+        step_rank_metrics.step_execute(_resolve_run_date())
     
    
-    def check_model_quality(data_interval_end: datetime = None) -> bool:
-        return step_rank_quality_gate.step_execute(data_interval_end.date())
+    def check_model_quality() -> bool:
+        return step_rank_quality_gate.step_execute(_resolve_run_date())
 
     rank_quality_gate = ShortCircuitOperator(
         task_id="new_model_quality_gate",
@@ -222,16 +243,16 @@ def run_pipeline():
     )
 
     @task
-    def rank_generate(data_interval_end: datetime = None):
-        step_rank_generate.step_execute(data_interval_end.date())    
+    def rank_generate():
+        step_rank_generate.step_execute(_resolve_run_date())    
 
     @task
-    def release_model(data_interval_end: datetime = None):
-        step_release_model.step_execute(data_interval_end.date())    
+    def release_model():
+        step_release_model.step_execute(_resolve_run_date())    
         
     @task
-    def release_mlflow(data_interval_end: datetime = None):
-        step_release_mlflow.step_execute(data_interval_end.date())    
+    def release_mlflow():
+        step_release_mlflow.step_execute(_resolve_run_date())    
 
     # Execute pipeline
 

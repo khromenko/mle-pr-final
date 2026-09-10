@@ -1,4 +1,6 @@
+---
 # CONTINUE.md — Project Guide for the Recommendation System
+---
 
 > This guide helps developers and AI assistants understand and work with this codebase.
 > Continue automatically loads this file into context when working with this project.
