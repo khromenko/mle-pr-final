@@ -170,11 +170,14 @@ old/
 data/**/*.csv
 data/**/*.zip
 data/**/*.parquet
-data/**/*.png
 data/**/*.json
 data/**/*.npz
 data/**/*.index
 data/**/*.cbm
+
+# сохраняем картинки для документации (финальный вариант)
+#data/**/*.png
+
 catboost_info
 pipeline/artifacts/**/*.parquet
 pipeline/artifacts/**/*.json
